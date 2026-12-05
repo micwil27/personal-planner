@@ -1,122 +1,254 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface TaskList {
+  id: number;
+  userId: number;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export default App
+interface Task {
+  id: number;
+  listId: number;
+  title: string;
+  description: string | null;
+  completed: boolean;
+  dueAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function App() {
+  const [taskLists, setTaskLists] = useState<TaskList[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  const [isTasksLoading, setIsTasksLoading] = useState(false);
+  const [addTaskError, setAddTaskError] = useState<string | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
+  const [selectedListId, setSelectedListId] = useState<number | null>(null);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+
+  async function fetchTaskLists(isRetry = false) {
+    if (isRetry) {
+      setIsLoading(true);
+      setError(null);
+    }
+
+    try {
+      const response = await fetch("/api/task-lists/user/1");
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch task lists");
+      }
+
+      const data: TaskList[] = await response.json();
+      setTaskLists(data);
+    } catch (error) {
+      console.error("Failed to fetch task lists: ", error);
+      setError("Unable to load task lists. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleAddTask() {
+    if (selectedListId === null || newTaskTitle.trim() === "") {
+      return;
+    }
+    setAddTaskError(null);
+    setIsAddingTask(true);
+
+    try {
+      const response = await fetch("/api/tasks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          listId: selectedListId,
+          title: newTaskTitle.trim(),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create task");
+      }
+
+      const createdTask: Task = await response.json();
+
+      setTasks((previousTasks) => [...previousTasks, createdTask]);
+      setNewTaskTitle("");
+    } catch (error) {
+      console.error("Failed to create task:", error);
+      setAddTaskError("Unable to add task. Please try again.");
+    } finally {
+      setIsAddingTask(false);
+    }
+
+    // We'll handle the response next.
+  }
+
+  async function handleToggleTask(task: Task) {
+    try {
+      const response = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          completed: !task.completed,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update task");
+      }
+
+      const updatedTask: Task = await response.json();
+
+      setTasks((previousTasks) =>
+        previousTasks.map((currentTask) =>
+          currentTask.id === updatedTask.id ? updatedTask : currentTask,
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to update task:", error);
+    }
+  }
+
+  useEffect(() => {
+    fetchTaskLists();
+  }, []);
+
+  useEffect(() => {
+    if (selectedListId === null) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function fetchTasks() {
+      try {
+        const response = await fetch(`/api/tasks?listId=${selectedListId}`, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch tasks");
+        }
+
+        const data: Task[] = await response.json();
+        setTasks(data);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        console.error("Failed to fetch tasks:", error);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsTasksLoading(false);
+        }
+      }
+    }
+
+    fetchTasks();
+
+    return () => {
+      controller.abort();
+    };
+  }, [selectedListId]);
+
+  return (
+    <main>
+      <h1>Personal Planner</h1>
+      <p>Your planning starts here.</p>
+
+      <h2>My Task Lists</h2>
+      {isLoading ? (
+        <p>Loading task lists...</p>
+      ) : error ? (
+        <div>
+          <p>{error}</p>
+          <button onClick={() => fetchTaskLists(true)}>Retry</button>
+        </div>
+      ) : taskLists.length === 0 ? (
+        <p>You don't have any task lists yet.</p>
+      ) : (
+        <>
+          <ul>
+            {taskLists.map((taskList) => (
+              <li key={taskList.id}>
+                <button
+                  onClick={() => {
+                    if (selectedListId === taskList.id) {
+                      return;
+                    }
+                    setTasks([]);
+                    setIsTasksLoading(true);
+                    setSelectedListId(taskList.id);
+                  }}
+                >
+                  {taskList.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h2>Tasks</h2>
+
+          {selectedListId === null ? (
+            <p>Select a task list to view its tasks.</p>
+          ) : isTasksLoading ? (
+            <p>Loading tasks...</p>
+          ) : tasks.length === 0 ? (
+            <p>This list doesn't have any tasks yet.</p>
+          ) : (
+            <ul>
+              {tasks.map((task) => (
+                <li key={task.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={task.completed}
+                      onChange={() => handleToggleTask(task)}
+                    />
+                    <span
+                      style={{
+                        textDecoration: task.completed
+                          ? "line-through"
+                          : "none",
+                      }}
+                    >
+                      {task.title}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          {selectedListId !== null && (
+            <div>
+              <input
+                type="text"
+                placeholder="Enter a new task"
+                value={newTaskTitle}
+                onChange={(event) => setNewTaskTitle(event.target.value)}
+              />
+              <button onClick={handleAddTask} disabled={isAddingTask}>
+                {isAddingTask ? "Adding..." : "Add Task"}
+              </button>
+              {addTaskError && <p role="alert">{addTaskError}</p>}
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+export default App;
