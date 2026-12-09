@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
 import "./App.css";
 
@@ -21,6 +21,8 @@ interface Task {
   updatedAt: string;
 }
 
+const currentUserId = 1;
+
 function App() {
   const [taskLists, setTaskLists] = useState<TaskList[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -34,8 +36,13 @@ function App() {
   const [selectedListId, setSelectedListId] = useState<number | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
 
+  const [isCreateListFormOpen, setIsCreateListFormOpen] = useState(false);
+  const [newListName, setNewListName] = useState("");
+  const [isCreatingList, setIsCreatingList] = useState(false);
+  const [createListError, setCreateListError] = useState<string | null>(null);
+
   function fetchTaskLists() {
-    return fetch("/api/task-lists/user/1")
+    return fetch(`/api/task-lists/user/${currentUserId}`)
       .then((response) => {
         if (!response.ok) {
           throw new Error("Failed to fetch task lists");
@@ -54,6 +61,59 @@ function App() {
     setIsLoading(true);
     setError(null);
     void fetchTaskLists();
+  }
+
+  function selectTaskList(listId: number) {
+    if (selectedListId === listId) {
+      return;
+    }
+    setTasks([]);
+    setIsTasksLoading(true);
+    setSelectedListId(listId);
+  }
+
+  function closeCreateListForm() {
+    setIsCreateListFormOpen(false);
+    setNewListName("");
+    setCreateListError(null);
+  }
+
+  async function handleCreateTaskList(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = newListName.trim();
+    if (!name || name.length > 100 || isCreatingList || isAddingTask) {
+      return;
+    }
+
+    setCreateListError(null);
+    setIsCreatingList(true);
+
+    try {
+      const response = await fetch("/api/task-lists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: currentUserId, name }),
+      });
+
+      if (response.status === 409) {
+        setCreateListError("A task list with this name already exists.");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to create task list");
+      }
+
+      const createdList: TaskList = await response.json();
+      setTaskLists((previousLists) => [...previousLists, createdList]);
+      closeCreateListForm();
+      selectTaskList(createdList.id);
+    } catch (error) {
+      console.error("Failed to create task list:", error);
+      setCreateListError("Unable to create the list. Please try again.");
+    } finally {
+      setIsCreatingList(false);
+    }
   }
 
   async function handleAddTask() {
@@ -184,6 +244,40 @@ function App() {
       <p>Your planning starts here.</p>
 
       <h2>My Task Lists</h2>
+      {!isLoading &&
+        !error &&
+        (isCreateListFormOpen ? (
+          <form onSubmit={handleCreateTaskList}>
+            <label>
+              New list name
+              <input
+                value={newListName}
+                onChange={(event) => setNewListName(event.target.value)}
+                maxLength={100}
+                required
+                disabled={isCreatingList}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={isCreatingList || isAddingTask || newListName.trim() === ""}
+            >
+              {isCreatingList ? "Creating..." : "Create list"}
+            </button>
+            <button
+              type="button"
+              disabled={isCreatingList}
+              onClick={closeCreateListForm}
+            >
+              Cancel
+            </button>
+            {createListError && <p role="alert">{createListError}</p>}
+          </form>
+        ) : (
+          <button type="button" onClick={() => setIsCreateListFormOpen(true)}>
+            Create new task list
+          </button>
+        ))}
       {isLoading ? (
         <p>Loading task lists...</p>
       ) : error ? (
@@ -199,14 +293,9 @@ function App() {
             {taskLists.map((taskList) => (
               <li key={taskList.id}>
                 <button
-                  onClick={() => {
-                    if (selectedListId === taskList.id) {
-                      return;
-                    }
-                    setTasks([]);
-                    setIsTasksLoading(true);
-                    setSelectedListId(taskList.id);
-                  }}
+                  aria-pressed={selectedListId === taskList.id}
+                  disabled={isAddingTask}
+                  onClick={() => selectTaskList(taskList.id)}
                 >
                   {taskList.name}
                 </button>
@@ -243,7 +332,10 @@ function App() {
                 value={newTaskTitle}
                 onChange={(event) => setNewTaskTitle(event.target.value)}
               />
-              <button onClick={handleAddTask} disabled={isAddingTask}>
+              <button
+                onClick={handleAddTask}
+                disabled={isAddingTask || isCreatingList || isTasksLoading}
+              >
                 {isAddingTask ? "Adding..." : "Add Task"}
               </button>
               {addTaskError && <p role="alert">{addTaskError}</p>}
