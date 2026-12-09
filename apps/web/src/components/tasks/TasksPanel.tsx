@@ -30,6 +30,7 @@ export default function TasksPanel({
   onAddingTaskChange,
 }: TasksPanelProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [sortByDueDate, setSortByDueDate] = useState(false);
   const [completionFilter, setCompletionFilter] = useState<CompletionFilter>("All");
   const [isLoading, setIsLoading] = useState(true);
@@ -176,7 +177,9 @@ export default function TasksPanel({
   const isOverdue = (task: Task) =>
     !task.completed && task.dueAt !== null && task.dueAt.slice(0, 10) < today;
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleTasks = tasks.filter((task) => {
+    if (!task.title.toLowerCase().includes(normalizedQuery)) return false;
     if (completionFilter === "All") return true;
     if (completionFilter === "Overdue") return isOverdue(task);
     return task.completed === (completionFilter === "Completed");
@@ -227,6 +230,14 @@ export default function TasksPanel({
       )}
       {!isLoading && !loadError && (
         <div className="task-toolbar">
+          <label className="task-search">
+            Search tasks
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+          </label>
           <div className="task-filters" role="group" aria-label="Filter tasks by completion">
             {completionFilters.map((filter) => (
               <button
@@ -261,7 +272,11 @@ export default function TasksPanel({
       ) : tasks.length === 0 ? (
         <p className="panel-message">This list doesn't have any tasks yet.</p>
       ) : visibleTasks.length === 0 ? (
-        <p className="panel-message">No {completionFilter.toLowerCase()} tasks in this list.</p>
+        <p className="panel-message" role="status">
+          {normalizedQuery
+            ? "No tasks match your search in this view."
+            : `No ${completionFilter.toLowerCase()} tasks in this list.`}
+        </p>
       ) : (
         <ul className="task-rows">
           {displayedTasks.map((task) => (

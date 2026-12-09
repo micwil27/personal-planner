@@ -7,6 +7,25 @@
   margin: .85rem 0 .65rem;
 }
 
+.task-search {
+  display: grid;
+  flex: 1 1 100%;
+  gap: .2rem;
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.task-search input {
+  width: min(100%, 22rem);
+  min-height: 2.35rem;
+  padding: .3rem .5rem;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+  color: inherit;
+  background: var(--paper);
+}
+
 .task-sort {
   display: flex;
   align-items: center;

@@ -20,14 +20,15 @@
 
 - Add, edit, and clear task notes using the existing description field. Saved notes appear below the task title.
 
+- Search task titles within the selected list. Search works alongside completion filters and due-date sorting and distinguishes no matches from an empty list.
+
 ## Next
 
-1. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
+1. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
 
 ## Later
 
-2. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-3. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+2. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 
