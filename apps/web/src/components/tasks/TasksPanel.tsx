@@ -19,6 +19,9 @@ interface TasksPanelProps {
   onAddingTaskChange: (isAdding: boolean) => void;
 }
 
+const completionFilters = ["All", "Active", "Completed"] as const;
+type CompletionFilter = (typeof completionFilters)[number];
+
 export default function TasksPanel({
   listId,
   isAddingTask,
@@ -26,6 +29,7 @@ export default function TasksPanel({
   onAddingTaskChange,
 }: TasksPanelProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [completionFilter, setCompletionFilter] = useState<CompletionFilter>("All");
   const [isLoading, setIsLoading] = useState(true);
   const [isAddTaskFormOpen, setIsAddTaskFormOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
@@ -152,6 +156,10 @@ export default function TasksPanel({
     };
   }, [listId]);
 
+  const visibleTasks = tasks.filter(
+    (task) => completionFilter === "All" || task.completed === (completionFilter === "Completed"),
+  );
+
   return (
     <>
       {isAddTaskFormOpen ? (
@@ -184,13 +192,29 @@ export default function TasksPanel({
           Add new task
         </button>
       )}
+      {!isLoading && (
+        <div role="group" aria-label="Filter tasks by completion">
+          {completionFilters.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              aria-pressed={completionFilter === filter}
+              onClick={() => setCompletionFilter(filter)}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+      )}
       {isLoading ? (
         <p>Loading tasks...</p>
       ) : tasks.length === 0 ? (
         <p>This list doesn't have any tasks yet.</p>
+      ) : visibleTasks.length === 0 ? (
+        <p>No {completionFilter.toLowerCase()} tasks in this list.</p>
       ) : (
         <ul>
-          {tasks.map((task) => (
+          {visibleTasks.map((task) => (
             <TaskItem
               key={task.id}
               title={task.title}
