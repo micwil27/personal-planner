@@ -30,6 +30,7 @@ export default function TasksPanel({
   onAddingTaskChange,
 }: TasksPanelProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [sortByDueDate, setSortByDueDate] = useState(false);
   const [completionFilter, setCompletionFilter] = useState<CompletionFilter>("All");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -181,6 +182,16 @@ export default function TasksPanel({
     return task.completed === (completionFilter === "Completed");
   });
 
+  const displayedTasks = sortByDueDate
+    ? [...visibleTasks].sort((first, second) => {
+        const firstDate = first.dueAt?.slice(0, 10);
+        const secondDate = second.dueAt?.slice(0, 10);
+        if (!firstDate) return secondDate ? 1 : 0;
+        if (!secondDate) return -1;
+        return firstDate.localeCompare(secondDate);
+      })
+    : visibleTasks;
+
   return (
     <>
       {isAddTaskFormOpen ? (
@@ -215,17 +226,29 @@ export default function TasksPanel({
         </button>
       )}
       {!isLoading && !loadError && (
-        <div className="task-filters" role="group" aria-label="Filter tasks by completion">
-          {completionFilters.map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              aria-pressed={completionFilter === filter}
-              onClick={() => setCompletionFilter(filter)}
+        <div className="task-toolbar">
+          <div className="task-filters" role="group" aria-label="Filter tasks by completion">
+            {completionFilters.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                aria-pressed={completionFilter === filter}
+                onClick={() => setCompletionFilter(filter)}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+          <label className="task-sort">
+            Sort by
+            <select
+              value={sortByDueDate ? "due-date" : "default"}
+              onChange={(event) => setSortByDueDate(event.target.value === "due-date")}
             >
-              {filter}
-            </button>
-          ))}
+              <option value="default">List order</option>
+              <option value="due-date">Due date</option>
+            </select>
+          </label>
         </div>
       )}
       {isLoading ? (
@@ -241,7 +264,7 @@ export default function TasksPanel({
         <p className="panel-message">No {completionFilter.toLowerCase()} tasks in this list.</p>
       ) : (
         <ul className="task-rows">
-          {visibleTasks.map((task) => (
+          {displayedTasks.map((task) => (
             <TaskItem
               key={task.id}
               title={task.title}

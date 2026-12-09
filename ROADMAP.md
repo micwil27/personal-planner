@@ -16,16 +16,17 @@
 
 - Add or clear a due date on a task. The Overdue filter shows incomplete tasks due before today.
 
+- Sort tasks by earliest due date, with undated tasks last. The sort works with completion filters and keeps the original list order available.
+
 ## Next
 
-1. **Sort tasks by due date.** Put dated tasks in order and choose where undated tasks appear. Practice sorting a derived view while preserving the saved task array.
+1. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
 
 ## Later
 
-2. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
-3. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
-4. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-5. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+2. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
+3. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
+4. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 

@@ -1,8 +1,35 @@
+.task-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin: .85rem 0 .65rem;
+}
+
+.task-sort {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.task-sort select {
+  min-height: 2.35rem;
+  padding: .3rem .5rem;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+}
+
 .task-filters {
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
-  margin: .85rem 0 .65rem;
 }
 
 .task-filters button[aria-pressed="true"] {
