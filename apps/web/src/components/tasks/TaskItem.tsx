@@ -5,7 +5,9 @@ interface TaskItemProps {
   title: string;
   completed: boolean;
   onToggle: () => Promise<void>;
-  onSaveTitle: (title: string) => Promise<void>;
+  dueDate: string;
+  isOverdue: boolean;
+  onSave: (title: string, dueDate?: string | null) => Promise<void>;
   onDelete: () => Promise<void>;
 }
 
@@ -13,13 +15,16 @@ export default function TaskItem({
   title,
   completed,
   onToggle,
-  onSaveTitle,
+  dueDate,
+  isOverdue,
+  onSave,
   onDelete,
 }: TaskItemProps) {
   const [pendingAction, setPendingAction] = useState<
     "toggle" | "delete" | "save" | null
   >(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const [draftDueDate, setDraftDueDate] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -45,7 +50,7 @@ export default function TaskItem({
     }
   }
 
-  async function handleSaveTitle(event: FormEvent<HTMLFormElement>) {
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextTitle = draftTitle?.trim();
     if (!nextTitle || nextTitle.length > 255 || pendingAction !== null) {
@@ -55,11 +60,11 @@ export default function TaskItem({
     setSaveError(null);
     setPendingAction("save");
     try {
-      await onSaveTitle(nextTitle);
+      await onSave(nextTitle, draftDueDate === dueDate ? undefined : draftDueDate || null);
       setDraftTitle(null);
     } catch (error) {
-      console.error("Failed to save task title:", error);
-      setSaveError("Unable to save the title. Please try again.");
+      console.error("Failed to save task:", error);
+      setSaveError("Unable to save the task. Please try again.");
     } finally {
       setPendingAction(null);
     }
@@ -76,12 +81,23 @@ export default function TaskItem({
           disabled={pendingAction !== null || isEditing}
           onChange={handleChange}
         />
-        <span>
-          {title}
+        <span className="task-details">
+          <span className="task-name">{title}</span>
+          {dueDate && (
+            <span className={isOverdue ? "task-due-date is-overdue" : "task-due-date"}>
+              {isOverdue ? "Overdue " : "Due "}
+              <time dateTime={dueDate}>
+                {new Date(`${dueDate}T00:00:00Z`).toLocaleDateString(undefined, {
+                  dateStyle: "medium",
+                  timeZone: "UTC",
+                })}
+              </time>
+            </span>
+          )}
         </span>
       </label>
       {isEditing ? (
-        <form className="planner-form" onSubmit={handleSaveTitle}>
+        <form className="planner-form" onSubmit={handleSave}>
           <label>
             Task title
             <input
@@ -89,6 +105,15 @@ export default function TaskItem({
               onChange={(event) => setDraftTitle(event.target.value)}
               maxLength={255}
               required
+              disabled={pendingAction === "save"}
+            />
+          </label>
+          <label>
+            Due date
+            <input
+              type="date"
+              value={draftDueDate}
+              onChange={(event) => setDraftDueDate(event.target.value)}
               disabled={pendingAction === "save"}
             />
           </label>
@@ -117,7 +142,10 @@ export default function TaskItem({
           aria-label={`Edit ${title}`}
           title="Edit task"
           disabled={pendingAction !== null}
-          onClick={() => setDraftTitle(title)}
+          onClick={() => {
+            setDraftTitle(title);
+            setDraftDueDate(dueDate);
+          }}
         >
           <ActionIcon name="edit" />
         </button>

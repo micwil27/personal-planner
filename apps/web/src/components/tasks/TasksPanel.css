@@ -43,9 +43,24 @@
   accent-color: var(--green);
 }
 
-.task-title input:checked + span {
+.task-title input:checked + .task-details .task-name {
   color: var(--muted);
   text-decoration: line-through;
+}
+
+.task-details {
+  display: grid;
+  min-width: 0;
+}
+
+.task-due-date {
+  font-size: .8125rem;
+  color: var(--muted);
+}
+
+.task-due-date.is-overdue {
+  color: var(--danger);
+  font-weight: 650;
 }
 
 @media (max-width: 25rem) {

@@ -14,17 +14,18 @@
 - Filter the selected list's tasks by All, Active, or Completed. The task panel derives the visible rows from saved completion states.
 - Give the planner a compact Notebook layout with a paper palette, full-row list selection, responsive panels, shared edit and delete icons on list and task rows, and distinct loading, empty, and error states.
 
+- Add or clear a due date on a task. The Overdue filter shows incomplete tasks due before today.
+
 ## Next
 
-1. **Add and clear due dates.** Let users set an optional due date and add an Overdue filter once dates are available. Practice handling optional dates across the form, API, and database.
+1. **Sort tasks by due date.** Put dated tasks in order and choose where undated tasks appear. Practice sorting a derived view while preserving the saved task array.
 
 ## Later
 
-2. **Sort tasks by due date.** Put dated tasks in order and choose where undated tasks appear. Practice sorting a derived view while preserving the saved task array.
-3. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
-4. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
-5. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-6. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+2. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
+3. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
+4. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
+5. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 

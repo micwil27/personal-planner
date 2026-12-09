@@ -88,7 +88,7 @@ tasksRouter.post("/", async (req, res) => {
 
 tasksRouter.patch("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
-  const { completed, title } = req.body ?? {};
+  const { completed, title, dueAt } = req.body ?? {};
   const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
   if (!Number.isSafeInteger(taskId) || taskId <= 0) {
@@ -98,8 +98,8 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
-  if (title === undefined && completed === undefined) {
-    res.status(400).json({ message: "A title or completion status is required" });
+  if (title === undefined && completed === undefined && dueAt === undefined) {
+    res.status(400).json({ message: "A title, completion status, or due date is required" });
     return;
   }
 
@@ -114,8 +114,23 @@ tasksRouter.patch("/:id", async (req, res) => {
     });
     return;
   }
+  let dueDate: string | null | undefined;
+  if (dueAt === null) {
+    dueDate = null;
+  } else if (dueAt !== undefined) {
+    const utcDate = typeof dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueAt)
+      ? new Date(`${dueAt}T00:00:00.000Z`)
+      : null;
+    if (!utcDate || dueAt.startsWith("0000-") || Number.isNaN(utcDate.getTime()) ||
+        utcDate.toISOString().slice(0, 10) !== dueAt) {
+      res.status(400).json({ message: "Due date must be a valid YYYY-MM-DD date or null" });
+      return;
+    }
+    dueDate = utcDate.toISOString();
+  }
+
   try {
-    const task = await updateTask(taskId, trimmedTitle, completed ?? null);
+    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate);
 
     if (!task) {
       res.status(404).json({

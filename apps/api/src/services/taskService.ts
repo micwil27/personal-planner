@@ -32,15 +32,17 @@ export async function updateTask(
   taskId: number,
   title: string | null,
   completed: boolean | null,
+  dueAt: string | null | undefined,
 ): Promise<Task | undefined> {
   const result = await pool.query<Task>(
     `UPDATE tasks
      SET title = COALESCE($1, title),
          completed = COALESCE($2, completed),
+         due_at = CASE WHEN $5 THEN $4::timestamptz ELSE due_at END,
          updated_at = NOW()
      WHERE id = $3
      RETURNING id, list_id AS "listId", title, description, completed, due_at AS "dueAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
-    [title, completed, taskId],
+    [title, completed, taskId, dueAt ?? null, dueAt !== undefined],
   );
 
   return result.rows[0];

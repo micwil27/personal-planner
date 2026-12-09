@@ -20,7 +20,7 @@ interface TasksPanelProps {
   onAddingTaskChange: (isAdding: boolean) => void;
 }
 
-const completionFilters = ["All", "Active", "Completed"] as const;
+const completionFilters = ["All", "Active", "Completed", "Overdue"] as const;
 type CompletionFilter = (typeof completionFilters)[number];
 
 export default function TasksPanel({
@@ -82,7 +82,7 @@ export default function TasksPanel({
 
   async function saveTaskUpdate(
     taskId: number,
-    changes: Partial<Pick<Task, "title" | "completed">>,
+    changes: Partial<Pick<Task, "title" | "completed" | "dueAt">>,
   ) {
     const response = await fetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
@@ -166,9 +166,20 @@ export default function TasksPanel({
     setLoadAttempt((attempt) => attempt + 1);
   }
 
-  const visibleTasks = tasks.filter(
-    (task) => completionFilter === "All" || task.completed === (completionFilter === "Completed"),
-  );
+  const now = new Date();
+  const today = [
+    String(now.getFullYear()).padStart(4, "0"),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  const isOverdue = (task: Task) =>
+    !task.completed && task.dueAt !== null && task.dueAt.slice(0, 10) < today;
+
+  const visibleTasks = tasks.filter((task) => {
+    if (completionFilter === "All") return true;
+    if (completionFilter === "Overdue") return isOverdue(task);
+    return task.completed === (completionFilter === "Completed");
+  });
 
   return (
     <>
@@ -235,8 +246,10 @@ export default function TasksPanel({
               key={task.id}
               title={task.title}
               completed={task.completed}
+              dueDate={task.dueAt?.slice(0, 10) ?? ""}
+              isOverdue={isOverdue(task)}
               onToggle={() => handleToggleTask(task)}
-              onSaveTitle={(title) => saveTaskUpdate(task.id, { title })}
+              onSave={(title, dueAt) => saveTaskUpdate(task.id, { title, dueAt })}
               onDelete={() => handleDeleteTask(task.id)}
             />
           ))}
