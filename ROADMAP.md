@@ -9,6 +9,7 @@
 - Delete task lists after confirming that their tasks will also be deleted. Failed deletions leave the list available for retry. Deleting the selected list returns to the list picker.
 - Extract the selected list's task view into `TaskListPanel`. The panel loads and manages that list's tasks, while `App` keeps the list selection.
 - Open the add-task form above the task rows on demand. Cancel discards the draft, a successful save closes the form, and a failed save keeps the draft available for retry.
+- Extract the list picker and create-list form into `TaskListsPanel`. The panel handles list display and form state, and `App` coordinates saved lists, selection, and API requests.
 
 ## Next
 

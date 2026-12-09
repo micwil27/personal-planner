@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import TaskListItem from "./TaskListItem";
+import { useEffect, useState } from "react";
+import TaskListsPanel from "./TaskListsPanel";
 import TaskListPanel from "./TaskListPanel";
 import "./App.css";
 
@@ -23,10 +23,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [selectedListId, setSelectedListId] = useState<number | null>(null);
 
-  const [isCreateListFormOpen, setIsCreateListFormOpen] = useState(false);
-  const [newListName, setNewListName] = useState("");
   const [isCreatingList, setIsCreatingList] = useState(false);
-  const [createListError, setCreateListError] = useState<string | null>(null);
 
   function fetchTaskLists() {
     return fetch(`/api/task-lists/user/${currentUserId}`)
@@ -50,20 +47,7 @@ function App() {
     void fetchTaskLists();
   }
 
-  function closeCreateListForm() {
-    setIsCreateListFormOpen(false);
-    setNewListName("");
-    setCreateListError(null);
-  }
-
-  async function handleCreateTaskList(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newListName.trim();
-    if (!name || name.length > 100 || isCreatingList || isAddingTask) {
-      return;
-    }
-
-    setCreateListError(null);
+  async function handleCreateTaskList(name: string) {
     setIsCreatingList(true);
 
     try {
@@ -74,8 +58,7 @@ function App() {
       });
 
       if (response.status === 409) {
-        setCreateListError("A task list with this name already exists.");
-        return;
+        return "A task list with this name already exists.";
       }
 
       if (!response.ok) {
@@ -84,11 +67,11 @@ function App() {
 
       const createdList: TaskList = await response.json();
       setTaskLists((previousLists) => [...previousLists, createdList]);
-      closeCreateListForm();
       setSelectedListId(createdList.id);
+      return null;
     } catch (error) {
       console.error("Failed to create task list:", error);
-      setCreateListError("Unable to create the list. Please try again.");
+      return "Unable to create the list. Please try again.";
     } finally {
       setIsCreatingList(false);
     }
@@ -155,66 +138,21 @@ function App() {
       <h1>Personal Planner</h1>
       <p>Your planning starts here.</p>
 
-      <h2>My Task Lists</h2>
-      {!isLoading &&
-        !error &&
-        (isCreateListFormOpen ? (
-          <form onSubmit={handleCreateTaskList}>
-            <label>
-              New list name
-              <input
-                value={newListName}
-                onChange={(event) => setNewListName(event.target.value)}
-                maxLength={100}
-                required
-                disabled={isCreatingList}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={isCreatingList || isAddingTask || newListName.trim() === ""}
-            >
-              {isCreatingList ? "Creating..." : "Create list"}
-            </button>
-            <button
-              type="button"
-              disabled={isCreatingList}
-              onClick={closeCreateListForm}
-            >
-              Cancel
-            </button>
-            {createListError && <p role="alert">{createListError}</p>}
-          </form>
-        ) : (
-          <button type="button" onClick={() => setIsCreateListFormOpen(true)}>
-            Create new task list
-          </button>
-        ))}
-      {isLoading ? (
-        <p>Loading task lists...</p>
-      ) : error ? (
-        <div>
-          <p>{error}</p>
-          <button onClick={handleRetryTaskLists}>Retry</button>
-        </div>
-      ) : taskLists.length === 0 ? (
-        <p>You don't have any task lists yet.</p>
-      ) : (
+      <TaskListsPanel
+        taskLists={taskLists}
+        selectedListId={selectedListId}
+        isLoading={isLoading}
+        error={error}
+        isAddingTask={isAddingTask}
+        isCreatingList={isCreatingList}
+        onRetry={handleRetryTaskLists}
+        onSelect={setSelectedListId}
+        onCreate={handleCreateTaskList}
+        onRename={handleRenameTaskList}
+        onDelete={handleDeleteTaskList}
+      />
+      {!isLoading && !error && taskLists.length > 0 && (
         <>
-          <ul>
-            {taskLists.map((taskList) => (
-              <TaskListItem
-                key={taskList.id}
-                name={taskList.name}
-                isSelected={selectedListId === taskList.id}
-                isSelectionDisabled={isAddingTask}
-                onSelect={() => setSelectedListId(taskList.id)}
-                onRename={(name) => handleRenameTaskList(taskList.id, name)}
-                isDeletionDisabled={isAddingTask && selectedListId === taskList.id}
-                onDelete={() => handleDeleteTaskList(taskList.id)}
-              />
-            ))}
-          </ul>
           <h2>Tasks</h2>
 
           {selectedListId === null ? (
