@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
 
 interface Task {
@@ -27,10 +27,18 @@ export default function TaskListPanel({
 }: TaskListPanelProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isAddTaskFormOpen, setIsAddTaskFormOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
 
-  async function handleAddTask() {
+  function closeAddTaskForm() {
+    setIsAddTaskFormOpen(false);
+    setNewTaskTitle("");
+    setAddTaskError(null);
+  }
+
+  async function handleAddTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (isAddingTask || isAddTaskDisabled || isLoading || newTaskTitle.trim() === "") {
       return;
     }
@@ -56,7 +64,7 @@ export default function TaskListPanel({
       const createdTask: Task = await response.json();
 
       setTasks((previousTasks) => [...previousTasks, createdTask]);
-      setNewTaskTitle("");
+      closeAddTaskForm();
     } catch (error) {
       console.error("Failed to create task:", error);
       setAddTaskError("Unable to add task. Please try again.");
@@ -146,6 +154,36 @@ export default function TaskListPanel({
 
   return (
     <>
+      {isAddTaskFormOpen ? (
+        <form onSubmit={handleAddTask}>
+          <label>
+            New task title
+            <input
+              placeholder="Enter a new task"
+              value={newTaskTitle}
+              onChange={(event) => setNewTaskTitle(event.target.value)}
+              required
+              disabled={isAddingTask}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={
+              isAddingTask || isLoading || isAddTaskDisabled || newTaskTitle.trim() === ""
+            }
+          >
+            {isAddingTask ? "Adding..." : "Add Task"}
+          </button>
+          <button type="button" disabled={isAddingTask} onClick={closeAddTaskForm}>
+            Cancel
+          </button>
+          {addTaskError && <p role="alert">{addTaskError}</p>}
+        </form>
+      ) : (
+        <button type="button" onClick={() => setIsAddTaskFormOpen(true)}>
+          Add new task
+        </button>
+      )}
       {isLoading ? (
         <p>Loading tasks...</p>
       ) : tasks.length === 0 ? (
@@ -164,21 +202,6 @@ export default function TaskListPanel({
           ))}
         </ul>
       )}
-      <div>
-        <input
-          type="text"
-          placeholder="Enter a new task"
-          value={newTaskTitle}
-          onChange={(event) => setNewTaskTitle(event.target.value)}
-        />
-        <button
-          onClick={handleAddTask}
-          disabled={isAddingTask || isLoading || isAddTaskDisabled}
-        >
-          {isAddingTask ? "Adding..." : "Add Task"}
-        </button>
-        {addTaskError && <p role="alert">{addTaskError}</p>}
-      </div>
     </>
   );
 }
