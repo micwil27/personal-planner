@@ -29,6 +29,7 @@ function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [deletingListIds, setDeletingListIds] = useState<number[]>([]);
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [isTasksLoading, setIsTasksLoading] = useState(false);
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
@@ -144,8 +145,34 @@ function App() {
     }
   }
 
+  async function handleDeleteTaskList(listId: number) {
+    setDeletingListIds((ids) => [...ids, listId]);
+    try {
+      const response = await fetch(`/api/task-lists/${listId}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to delete task list");
+      }
+
+      setTaskLists((lists) => lists.filter((list) => list.id !== listId));
+      setTasks((tasks) => tasks.filter((task) => task.listId !== listId));
+      setSelectedListId((currentId) => (currentId === listId ? null : currentId));
+      return null;
+    } catch (error) {
+      console.error("Failed to delete task list:", error);
+      return "Unable to delete the list. Please try again.";
+    } finally {
+      setDeletingListIds((ids) => ids.filter((id) => id !== listId));
+    }
+  }
+
+  const isSelectedListDeleting =
+    selectedListId !== null && deletingListIds.includes(selectedListId);
+
   async function handleAddTask() {
-    if (selectedListId === null || newTaskTitle.trim() === "") {
+    if (selectedListId === null || isSelectedListDeleting || newTaskTitle.trim() === "") {
       return;
     }
     setAddTaskError(null);
@@ -326,6 +353,8 @@ function App() {
                 isSelectionDisabled={isAddingTask}
                 onSelect={() => selectTaskList(taskList.id)}
                 onRename={(name) => handleRenameTaskList(taskList.id, name)}
+                isDeletionDisabled={isAddingTask && selectedListId === taskList.id}
+                onDelete={() => handleDeleteTaskList(taskList.id)}
               />
             ))}
           </ul>
@@ -361,7 +390,7 @@ function App() {
               />
               <button
                 onClick={handleAddTask}
-                disabled={isAddingTask || isCreatingList || isTasksLoading}
+                disabled={isAddingTask || isCreatingList || isTasksLoading || isSelectedListDeleting}
               >
                 {isAddingTask ? "Adding..." : "Add Task"}
               </button>

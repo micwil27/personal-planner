@@ -6,6 +6,8 @@ interface TaskListItemProps {
   isSelectionDisabled: boolean;
   onSelect: () => void;
   onRename: (name: string) => Promise<string | null>;
+  isDeletionDisabled: boolean;
+  onDelete: () => Promise<string | null>;
 }
 
 export default function TaskListItem({
@@ -14,10 +16,16 @@ export default function TaskListItem({
   isSelectionDisabled,
   onSelect,
   onRename,
+  isDeletionDisabled,
+  onDelete,
 }: TaskListItemProps) {
   const [draftName, setDraftName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
+
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   function closeRenameForm() {
     setDraftName(null);
@@ -45,6 +53,16 @@ export default function TaskListItem({
     }
   }
 
+  async function handleDelete() {
+    setDeleteError(null);
+    setIsDeleting(true);
+    try {
+      setDeleteError(await onDelete());
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   return (
     <li>
       <button
@@ -55,14 +73,46 @@ export default function TaskListItem({
       >
         {name}
       </button>
-      {draftName === null ? (
-        <button
-          type="button"
-          aria-label={`Rename ${name}`}
-          onClick={() => setDraftName(name)}
-        >
-          Rename
-        </button>
+      {isConfirmingDelete ? (
+        <div>
+          <p>Delete "{name}" and all of its tasks?</p>
+          <button
+            type="button"
+            disabled={isDeleting || isDeletionDisabled}
+            onClick={handleDelete}
+          >
+            {isDeleting ? "Deleting..." : "Delete list and tasks"}
+          </button>
+          <button
+            type="button"
+            disabled={isDeleting}
+            onClick={() => {
+              setIsConfirmingDelete(false);
+              setDeleteError(null);
+            }}
+          >
+            Cancel
+          </button>
+          {deleteError && <p role="alert">{deleteError}</p>}
+        </div>
+      ) : draftName === null ? (
+        <>
+          <button
+            type="button"
+            aria-label={`Rename ${name}`}
+            onClick={() => setDraftName(name)}
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete list ${name}`}
+            disabled={isDeletionDisabled}
+            onClick={() => setIsConfirmingDelete(true)}
+          >
+            Delete list
+          </button>
+        </>
       ) : (
         <form onSubmit={handleRename}>
           <label>
