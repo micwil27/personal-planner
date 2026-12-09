@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import TaskItem from "./TaskItem";
 import "./App.css";
 
 interface TaskList {
@@ -210,24 +211,12 @@ function App() {
           ) : (
             <ul>
               {tasks.map((task) => (
-                <li key={task.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={task.completed}
-                      onChange={() => handleToggleTask(task)}
-                    />
-                    <span
-                      style={{
-                        textDecoration: task.completed
-                          ? "line-through"
-                          : "none",
-                      }}
-                    >
-                      {task.title}
-                    </span>
-                  </label>
-                </li>
+                <TaskItem
+                  key={task.id}
+                  title={task.title}
+                  completed={task.completed}
+                  onToggle={() => handleToggleTask(task)}
+                />
               ))}
             </ul>
           )}
