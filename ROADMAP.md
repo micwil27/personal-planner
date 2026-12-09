@@ -24,9 +24,12 @@
 
 - Move tasks between lists from the edit form. A successful move keeps the current list selected and preserves the task details.
 
-## Next
+- Run automated browser regression checks for failed task saves, retry, duplicate submissions, and switching lists during a pending load.
 
-1. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+## Learning backlog
+
+- **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
+
 
 ## Before sharing the planner
 

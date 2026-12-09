@@ -1,0 +1,148 @@
+import { expect, test } from "@playwright/test";
+
+const lists = [
+  { id: 1, name: "Home" },
+  { id: 2, name: "Errands" },
+];
+
+const tidyTask = {
+  id: 1,
+  listId: 1,
+  title: "Tidy desk",
+  description: null,
+  completed: false,
+  dueAt: null,
+};
+
+test.beforeEach(async ({ page }) => {
+  // Any API call that the scenario does not mock should never reach the database.
+  await page.route("**/api/**", (route) => route.abort());
+  await page.route("**/api/task-lists/user/1", (route) =>
+    route.fulfill({ json: lists }),
+  );
+});
+
+test("keeps the edit draft after a failed save and saves it on retry", async ({ page }) => {
+  await page.route("**/api/tasks?listId=1", (route) =>
+    route.fulfill({ json: [tidyTask] }),
+  );
+
+  const newTitle = "Tidy the whole desk";
+  const notes = "Sort the papers first";
+  const submitted: unknown[] = [];
+  await page.route("**/api/tasks/1", async (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 1) {
+      await route.fulfill({ status: 503, json: { message: "Try again" } });
+    } else {
+      await route.fulfill({ json: { ...tidyTask, title: newTitle, description: notes } });
+    }
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Tidy desk", exact: true }).click();
+  await page.getByLabel("Task title").fill(newTitle);
+  await page.getByRole("textbox", { name: /^Notes\b/ }).fill(notes);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page.getByRole("alert")).toHaveText("Unable to save the task. Please try again.");
+  await expect(page.getByLabel("Task title")).toHaveValue(newTitle);
+  await expect(page.getByRole("textbox", { name: /^Notes\b/ })).toHaveValue(notes);
+  await expect(page.getByText(tidyTask.title, { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Edit ${newTitle}`, exact: true })).toBeVisible();
+  await expect(page.getByText(notes, { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Task title")).toHaveCount(0);
+  expect(submitted).toEqual([
+    { title: newTitle, description: notes },
+    { title: newTitle, description: notes },
+  ]);
+});
+
+test("ignores a previous list's pending load after switching lists", async ({ page }) => {
+  const releaseHome = Promise.withResolvers<void>();
+  const homeResponse = Promise.withResolvers<void>();
+  const errandsTask = { ...tidyTask, id: 2, listId: 2, title: "Buy pears" };
+
+  await page.route("**/api/tasks?listId=1", async (route) => {
+    await releaseHome.promise;
+    try {
+      await route.fulfill({ json: [tidyTask] });
+    } finally {
+      homeResponse.resolve();
+    }
+  });
+  await page.route("**/api/tasks?listId=2", (route) =>
+    route.fulfill({ json: [errandsTask] }),
+  );
+
+  await page.goto("/");
+  try {
+    const homeRequest = page.waitForRequest("**/api/tasks?listId=1");
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await homeRequest;
+    await expect(page.getByRole("status")).toHaveText("Loading tasks...");
+
+    const homeCanceled = page.waitForEvent("requestfailed", {
+      predicate: (request) => new URL(request.url()).searchParams.get("listId") === "1",
+    });
+    const errandsButton = page.getByRole("button", { name: "Errands", exact: true });
+    await errandsButton.click();
+    await homeCanceled;
+    await expect(page.getByText(errandsTask.title, { exact: true })).toBeVisible();
+    releaseHome.resolve();
+    await homeResponse.promise;
+    await expect(errandsButton).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(tidyTask.title, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(errandsTask.title, { exact: true })).toBeVisible();
+  } finally {
+    releaseHome.resolve();
+  }
+});
+
+test("blocks repeat submissions while adding, then lets a failed add be retried", async ({ page }) => {
+  const releaseAdd = Promise.withResolvers<void>();
+  const submitted: unknown[] = [];
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/tasks", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 1) {
+      await releaseAdd.promise;
+      await route.fulfill({ status: 503, json: { message: "Try again" } });
+    } else {
+      await route.fulfill({ status: 201, json: tidyTask });
+    }
+  });
+
+  await page.goto("/");
+  try {
+    const homeButton = page.getByRole("button", { name: "Home", exact: true });
+    await homeButton.click();
+    await expect(page.getByText("This list doesn't have any tasks yet.")).toBeVisible();
+    await page.getByRole("button", { name: "Add new task", exact: true }).click();
+    const title = page.getByLabel("New task title");
+    await title.fill(tidyTask.title);
+    const add = page.getByRole("button", { name: "Add Task", exact: true });
+    await add.click();
+    await expect(page.getByRole("button", { name: "Adding...", exact: true })).toBeDisabled();
+    await expect(homeButton).toBeDisabled();
+
+    releaseAdd.resolve();
+    await expect(page.getByRole("alert")).toHaveText("Unable to add task. Please try again.");
+    await expect(title).toHaveValue(tidyTask.title);
+    await expect(homeButton).toBeEnabled();
+    await add.click();
+    await expect(page.getByText(tidyTask.title, { exact: true })).toBeVisible();
+    await expect(title).toHaveCount(0);
+    expect(submitted).toEqual([
+      { listId: 1, title: tidyTask.title },
+      { listId: 1, title: tidyTask.title },
+    ]);
+  } finally {
+    releaseAdd.resolve();
+  }
+});

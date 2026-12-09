@@ -73,3 +73,14 @@ export default defineConfig([
 ])
 
 ```
+
+## Planner regression checks
+
+Run these commands from the frontend folder after installing its dependencies.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Install Chromium once per machine or after a Playwright upgrade. The tests start a separate local frontend and intercept the API requests in the browser, so they can run while the regular frontend is open and require neither the API server nor the database.
