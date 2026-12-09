@@ -7,6 +7,7 @@
 - Show pending states and allow retries for failed task edits and deletions.
 - Rename task lists with Save and Cancel. The extracted `TaskListItem` owns the draft, saving state, and retry error. `App` saves the list and preserves the current selection.
 - Delete task lists after confirming that their tasks will also be deleted. Failed deletions leave the list available for retry. Deleting the selected list returns to the list picker.
+- Extract the selected list's task view into `TaskListPanel`. The panel loads and manages that list's tasks, while `App` keeps the list selection.
 
 ## Next
 
