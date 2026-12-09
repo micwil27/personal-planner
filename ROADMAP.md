@@ -22,13 +22,11 @@
 
 - Search task titles within the selected list. Search works alongside completion filters and due-date sorting and distinguishes no matches from an empty list.
 
+- Move tasks between lists from the edit form. A successful move keeps the current list selected and preserves the task details.
+
 ## Next
 
-1. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-
-## Later
-
-2. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+1. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 

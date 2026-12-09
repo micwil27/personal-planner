@@ -112,7 +112,9 @@
 }
 
 .planner-form input,
-.planner-form textarea {
+.planner-form textarea,
+.planner-form select {
+  font: inherit;
   display: block;
   width: 100%;
   min-height: 2.35rem;

@@ -34,6 +34,7 @@ export async function updateTask(
   completed: boolean | null,
   dueAt: string | null | undefined,
   description: string | null | undefined,
+  destinationListId: number | null,
 ): Promise<Task | undefined> {
   const result = await pool.query<Task>(
     `UPDATE tasks
@@ -41,12 +42,19 @@ export async function updateTask(
          completed = COALESCE($2, completed),
          due_at = CASE WHEN $5 THEN $4::timestamptz ELSE due_at END,
          description = CASE WHEN $7 THEN $6::text ELSE description END,
+         list_id = COALESCE($8::integer, list_id),
          updated_at = NOW()
      WHERE id = $3
+       AND ($8::integer IS NULL OR EXISTS (
+         SELECT 1
+         FROM task_lists AS source
+         JOIN task_lists AS destination ON destination.user_id = source.user_id
+         WHERE source.id = tasks.list_id AND destination.id = $8::integer
+       ))
      RETURNING id, list_id AS "listId", title, description, completed, due_at AS "dueAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
     [
       title, completed, taskId, dueAt ?? null, dueAt !== undefined,
-      description ?? null, description !== undefined,
+      description ?? null, description !== undefined, destinationListId,
     ],
   );
 

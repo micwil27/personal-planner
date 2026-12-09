@@ -15,6 +15,8 @@ interface Task {
 
 interface TasksPanelProps {
   listId: number;
+  taskLists: { id: number; name: string }[];
+  onMovingTaskChange: (isMoving: boolean) => void;
   isAddingTask: boolean;
   isAddTaskDisabled: boolean;
   onAddingTaskChange: (isAdding: boolean) => void;
@@ -25,6 +27,8 @@ type CompletionFilter = (typeof completionFilters)[number];
 
 export default function TasksPanel({
   listId,
+  taskLists,
+  onMovingTaskChange,
   isAddingTask,
   isAddTaskDisabled,
   onAddingTaskChange,
@@ -84,7 +88,7 @@ export default function TasksPanel({
 
   async function saveTaskUpdate(
     taskId: number,
-    changes: Partial<Pick<Task, "title" | "completed" | "dueAt" | "description">>,
+    changes: Partial<Pick<Task, "title" | "completed" | "dueAt" | "description" | "listId">>,
   ) {
     const response = await fetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
@@ -98,7 +102,9 @@ export default function TasksPanel({
 
     const updatedTask: Task = await response.json();
     setTasks((previousTasks) =>
-      previousTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
+      updatedTask.listId === listId
+        ? previousTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+        : previousTasks.filter((task) => task.id !== updatedTask.id),
     );
   }
 
@@ -288,7 +294,21 @@ export default function TasksPanel({
               isOverdue={isOverdue(task)}
               onToggle={() => handleToggleTask(task)}
               description={task.description}
-              onSave={(changes) => saveTaskUpdate(task.id, changes)}
+              listId={listId}
+              taskLists={taskLists}
+              onSave={async (changes) => {
+                const isMoving = changes.listId !== undefined;
+                if (isMoving && isAddTaskDisabled) {
+                  throw new Error("Cannot move a task while its list is changing");
+                }
+
+                if (isMoving) onMovingTaskChange(true);
+                try {
+                  await saveTaskUpdate(task.id, changes);
+                } finally {
+                  if (isMoving) onMovingTaskChange(false);
+                }
+              }}
               onDelete={() => handleDeleteTask(task.id)}
             />
           ))}

@@ -15,17 +15,19 @@ const currentUserId = 1;
 interface TaskListsPanelProps {
   selectedListId: number | null;
   isAddingTask: boolean;
+  isMovingTask: boolean;
   isCreatingList: boolean;
   onSelect: (listId: number) => void;
   onCreatingListChange: (isCreating: boolean) => void;
   onDeletingListChange: (listId: number, isDeleting: boolean) => void;
   onListDeleted: (listId: number) => void;
-  children: ReactNode;
+  children: (taskLists: TaskList[]) => ReactNode;
 }
 
 export default function TaskListsPanel({
   selectedListId,
   isAddingTask,
+  isMovingTask,
   isCreatingList,
   onSelect,
   onCreatingListChange,
@@ -71,7 +73,7 @@ export default function TaskListsPanel({
   async function handleCreateTaskList(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = newListName.trim();
-    if (!name || name.length > 100 || isCreatingList || isAddingTask) {
+    if (!name || name.length > 100 || isCreatingList || isAddingTask || isMovingTask) {
       return;
     }
 
@@ -182,7 +184,7 @@ export default function TaskListsPanel({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={isCreatingList || isAddingTask || newListName.trim() === ""}
+                disabled={isCreatingList || isAddingTask || isMovingTask || newListName.trim() === ""}
               >
                 {isCreatingList ? "Creating..." : "Create list"}
               </button>
@@ -216,10 +218,10 @@ export default function TaskListsPanel({
                 key={taskList.id}
                 name={taskList.name}
                 isSelected={selectedListId === taskList.id}
-                isSelectionDisabled={isAddingTask}
+                isSelectionDisabled={isAddingTask || isMovingTask}
                 onSelect={() => onSelect(taskList.id)}
                 onRename={(name) => handleRenameTaskList(taskList.id, name)}
-                isDeletionDisabled={isAddingTask && selectedListId === taskList.id}
+                isDeletionDisabled={isMovingTask || (isAddingTask && selectedListId === taskList.id)}
                 onDelete={() => handleDeleteTaskList(taskList.id)}
               />
             ))}
@@ -229,7 +231,7 @@ export default function TaskListsPanel({
       {!isLoading && !error && taskLists.length > 0 && (
         <section className="planner-panel tasks-panel" aria-labelledby="tasks-heading">
           <h2 id="tasks-heading">{selectedListName ?? "Tasks"}</h2>
-          {children}
+          {children(taskLists)}
         </section>
       )}
     </div>

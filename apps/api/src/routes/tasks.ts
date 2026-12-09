@@ -88,7 +88,7 @@ tasksRouter.post("/", async (req, res) => {
 
 tasksRouter.patch("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
-  const { completed, title, dueAt, description } = req.body ?? {};
+  const { completed, title, dueAt, description, listId } = req.body ?? {};
   const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
   if (!Number.isSafeInteger(taskId) || taskId <= 0) {
@@ -100,7 +100,7 @@ tasksRouter.patch("/:id", async (req, res) => {
 
   if (
     title === undefined && completed === undefined &&
-    dueAt === undefined && description === undefined
+    dueAt === undefined && description === undefined && listId === undefined
   ) {
     res.status(400).json({ message: "At least one task field is required" });
     return;
@@ -122,6 +122,11 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
+  if (listId !== undefined && (!Number.isInteger(listId) || listId <= 0 || listId > 2_147_483_647)) {
+    res.status(400).json({ message: "A valid destination list ID is required" });
+    return;
+  }
+
   const notes = typeof description === "string" ? description.trim() || null : description;
   let dueDate: string | null | undefined;
   if (dueAt === null) {
@@ -139,11 +144,11 @@ tasksRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes);
+    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes, listId ?? null);
 
     if (!task) {
       res.status(404).json({
-        message: "Task not found",
+        message: listId === undefined ? "Task not found" : "Task or destination list not found",
       });
       return;
     }

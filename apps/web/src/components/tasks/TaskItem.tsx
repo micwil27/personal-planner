@@ -8,10 +8,13 @@ interface TaskItemProps {
   dueDate: string;
   isOverdue: boolean;
   description: string | null;
+  listId: number;
+  taskLists: { id: number; name: string }[];
   onSave: (changes: {
     title: string;
     dueAt?: string | null;
     description?: string | null;
+    listId?: number;
   }) => Promise<void>;
   onDelete: () => Promise<void>;
 }
@@ -23,6 +26,8 @@ export default function TaskItem({
   dueDate,
   isOverdue,
   description,
+  listId,
+  taskLists,
   onSave,
   onDelete,
 }: TaskItemProps) {
@@ -31,6 +36,7 @@ export default function TaskItem({
   >(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const [draftDueDate, setDraftDueDate] = useState("");
+  const [draftListId, setDraftListId] = useState(listId);
   const [draftNotes, setDraftNotes] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -70,6 +76,7 @@ export default function TaskItem({
       const notes = draftNotes.trim();
       await onSave({
         title: nextTitle,
+        listId: draftListId === listId ? undefined : draftListId,
         dueAt: draftDueDate === dueDate ? undefined : draftDueDate || null,
         description: draftNotes === (description ?? "") ? undefined : notes || null,
       });
@@ -130,6 +137,21 @@ export default function TaskItem({
               disabled={pendingAction === "save"}
             />
           </label>
+          <label>
+            List
+            <select
+              value={draftListId}
+              onChange={(event) => setDraftListId(Number(event.target.value))}
+              disabled={pendingAction === "save"}
+            >
+              {!taskLists.some((list) => list.id === draftListId) && (
+                <option value={draftListId} disabled>List no longer available</option>
+              )}
+              {taskLists.map((list) => (
+                <option key={list.id} value={list.id}>{list.name}</option>
+              ))}
+            </select>
+          </label>
           <label className="task-notes-field">
             Notes
             <textarea
@@ -168,6 +190,7 @@ export default function TaskItem({
             setDraftTitle(title);
             setDraftDueDate(dueDate);
             setDraftNotes(description ?? "");
+            setDraftListId(listId);
           }}
         >
           <ActionIcon name="edit" />
