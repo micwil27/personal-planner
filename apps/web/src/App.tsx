@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
+import TaskListItem from "./TaskListItem";
 import "./App.css";
 
 interface TaskList {
@@ -113,6 +114,33 @@ function App() {
       setCreateListError("Unable to create the list. Please try again.");
     } finally {
       setIsCreatingList(false);
+    }
+  }
+
+  async function handleRenameTaskList(listId: number, name: string) {
+    try {
+      const response = await fetch(`/api/task-lists/${listId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+
+      if (response.status === 409) {
+        return "A task list with this name already exists.";
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to rename task list");
+      }
+
+      const updatedList: TaskList = await response.json();
+      setTaskLists((previousLists) =>
+        previousLists.map((list) => (list.id === updatedList.id ? updatedList : list)),
+      );
+      return null;
+    } catch (error) {
+      console.error("Failed to rename task list:", error);
+      return "Unable to rename the list. Please try again.";
     }
   }
 
@@ -291,15 +319,14 @@ function App() {
         <>
           <ul>
             {taskLists.map((taskList) => (
-              <li key={taskList.id}>
-                <button
-                  aria-pressed={selectedListId === taskList.id}
-                  disabled={isAddingTask}
-                  onClick={() => selectTaskList(taskList.id)}
-                >
-                  {taskList.name}
-                </button>
-              </li>
+              <TaskListItem
+                key={taskList.id}
+                name={taskList.name}
+                isSelected={selectedListId === taskList.id}
+                isSelectionDisabled={isAddingTask}
+                onSelect={() => selectTaskList(taskList.id)}
+                onRename={(name) => handleRenameTaskList(taskList.id, name)}
+              />
             ))}
           </ul>
           <h2>Tasks</h2>
