@@ -13,15 +13,16 @@
 ## Next
 
 1. **Filter tasks by completion.** Add All, Active, and Completed views. Practice deriving the visible tasks from the saved tasks and the selected filter.
-2. **Add and clear due dates.** Let users set an optional due date and add an Overdue filter once dates are available. Practice handling optional dates across the form, API, and database.
+2. **Improve the planner UI.** Make the selected list clear, place the list picker beside the task panel on wide screens, and stack them on narrow screens. Make task rows easy to scan, with clear Edit and Delete controls, and group the add button and filters with the tasks. Check keyboard navigation and loading, empty, and error states before adding due dates.
+3. **Add and clear due dates.** Let users set an optional due date and add an Overdue filter once dates are available. Practice handling optional dates across the form, API, and database.
 
 ## Later
 
-3. **Sort tasks by due date.** Put dated tasks in order and choose where undated tasks appear. Practice sorting a derived view while preserving the saved task array.
-4. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
-5. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
-6. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-7. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+4. **Sort tasks by due date.** Put dated tasks in order and choose where undated tasks appear. Practice sorting a derived view while preserving the saved task array.
+5. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
+6. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
+7. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
+8. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 
