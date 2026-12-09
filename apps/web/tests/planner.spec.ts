@@ -146,3 +146,73 @@ test("blocks repeat submissions while adding, then lets a failed add be retried"
     releaseAdd.resolve();
   }
 });
+
+
+test("groups incomplete dated tasks in Up Next and retries a failed completion", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 12));
+  const late = { ...tidyTask, title: "Return books", dueAt: "2026-12-08T00:00:00.000Z" };
+  const today = { ...tidyTask, id: 2, listId: 2, title: "Pick up fruit", dueAt: "2026-12-09T00:00:00.000Z" };
+  const future = { ...tidyTask, id: 3, title: "Water plants", dueAt: "2026-12-11T00:00:00.000Z" };
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({
+    json: [
+      future,
+      late,
+      { ...tidyTask, id: 4, title: "Undated task" },
+      { ...late, id: 5, title: "Completed task", completed: true },
+    ],
+  }));
+  await page.route("**/api/tasks?listId=2", (route) => route.fulfill({ json: [today] }));
+
+  const submitted: unknown[] = [];
+  await page.route("**/api/tasks/1", async (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 1) {
+      await route.fulfill({ status: 503, json: { message: "Try again" } });
+    } else {
+      await route.fulfill({ json: { ...late, completed: true } });
+    }
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Up Next", exact: true }).click();
+  const overview = page.getByRole("region", { name: "Up Next", exact: true });
+  const overdue = overview.getByRole("region", { name: "Overdue", exact: true });
+  const dueToday = overview.getByRole("region", { name: "Today", exact: true });
+  const upcoming = overview.getByRole("region", { name: "Upcoming", exact: true });
+  await expect(overdue.getByText(late.title)).toBeVisible();
+  await expect(overdue.getByText(/Home/)).toBeVisible();
+  await expect(dueToday.getByText(today.title)).toBeVisible();
+  await expect(dueToday.getByText(/Errands/)).toBeVisible();
+  await expect(upcoming.getByText(future.title)).toBeVisible();
+  await expect(overview.getByText("Undated task")).toHaveCount(0);
+  await expect(overview.getByText("Completed task")).toHaveCount(0);
+
+  const complete = overdue.getByRole("checkbox", { name: "Complete Return books" });
+  await complete.click();
+  await expect(overdue.getByRole("alert")).toHaveText("Unable to complete this task. Please try again.");
+  await expect(complete).not.toBeChecked();
+  await expect(complete).toBeEnabled();
+  await complete.click();
+  await expect(overdue.getByText(late.title)).toHaveCount(0);
+  await expect(dueToday.getByText(today.title)).toBeVisible();
+  expect(submitted).toEqual([{ completed: true }, { completed: true }]);
+});
+
+test("lets Up Next recover from a list load failure", async ({ page }) => {
+  let shouldFail = true;
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/tasks?listId=2", (route) => {
+    return shouldFail
+      ? route.fulfill({ status: 503, json: { message: "Try again" } })
+      : route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Up Next", exact: true }).click();
+  const overview = page.getByRole("region", { name: "Up Next", exact: true });
+  await expect(overview.getByRole("alert")).toHaveText("Unable to load Up Next. Please try again.");
+  shouldFail = false;
+  await overview.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(overview.getByText("No incomplete tasks have due dates.")).toBeVisible();
+});

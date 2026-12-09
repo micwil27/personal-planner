@@ -1,4 +1,5 @@
 import ActionIcon from "../ActionIcon";
+import { formatTaskDate } from "./taskDates";
 import { useState, type FormEvent } from "react";
 
 interface TaskItemProps {
@@ -107,10 +108,7 @@ export default function TaskItem({
             <span className={isOverdue ? "task-due-date is-overdue" : "task-due-date"}>
               {isOverdue ? "Overdue " : "Due "}
               <time dateTime={dueDate}>
-                {new Date(`${dueDate}T00:00:00Z`).toLocaleDateString(undefined, {
-                  dateStyle: "medium",
-                  timeZone: "UTC",
-                })}
+                {formatTaskDate(dueDate)}
               </time>
             </span>
           )}

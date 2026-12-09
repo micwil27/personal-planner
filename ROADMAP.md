@@ -26,15 +26,16 @@
 
 - Run automated browser regression checks for failed task saves, retry, duplicate submissions, and switching lists during a pending load.
 
+- View incomplete dated tasks across lists in stacked Overdue, Today, and Upcoming groups. Up Next shows each task's original list and lets users complete tasks in place.
+
 ## Next
 
-1. **Add an Up Next view.** Show incomplete tasks with due dates from all lists in stacked Overdue, Today, and Upcoming sections. Show the original list for each task and let users complete tasks from the overview. Practice combining data from multiple lists into one view.
+1. **Add recurring tasks.** Let users repeat tasks on a schedule. Define when the next occurrence appears and practice testing recurrence at calendar boundaries.
 
 ## Later
 
-2. **Add recurring tasks.** Let users repeat tasks on a schedule. Define when the next occurrence appears and practice testing recurrence at calendar boundaries.
-3. **Archive task lists.** Hide inactive lists from the main picker and provide a way to restore them with their tasks. Practice a reversible change to list state.
-4. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
+2. **Archive task lists.** Hide inactive lists from the main picker and provide a way to restore them with their tasks. Practice a reversible change to list state.
+3. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
 
 ## Learning backlog
 

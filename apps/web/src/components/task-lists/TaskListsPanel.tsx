@@ -14,8 +14,10 @@ const currentUserId = 1;
 
 interface TaskListsPanelProps {
   selectedListId: number | null;
+  isUpNextSelected: boolean;
+  onSelectUpNext: () => void;
   isAddingTask: boolean;
-  isMovingTask: boolean;
+  isTaskUpdatePending: boolean;
   isCreatingList: boolean;
   onSelect: (listId: number) => void;
   onCreatingListChange: (isCreating: boolean) => void;
@@ -26,8 +28,10 @@ interface TaskListsPanelProps {
 
 export default function TaskListsPanel({
   selectedListId,
+  isUpNextSelected,
+  onSelectUpNext,
   isAddingTask,
-  isMovingTask,
+  isTaskUpdatePending,
   isCreatingList,
   onSelect,
   onCreatingListChange,
@@ -73,7 +77,7 @@ export default function TaskListsPanel({
   async function handleCreateTaskList(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = newListName.trim();
-    if (!name || name.length > 100 || isCreatingList || isAddingTask || isMovingTask) {
+    if (!name || name.length > 100 || isCreatingList || isAddingTask || isTaskUpdatePending) {
       return;
     }
 
@@ -184,7 +188,7 @@ export default function TaskListsPanel({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={isCreatingList || isAddingTask || isMovingTask || newListName.trim() === ""}
+                disabled={isCreatingList || isAddingTask || isTaskUpdatePending || newListName.trim() === ""}
               >
                 {isCreatingList ? "Creating..." : "Create list"}
               </button>
@@ -202,6 +206,21 @@ export default function TaskListsPanel({
               Create new task list
             </button>
           ))}
+        {!isLoading && !error && (
+          <div className="list-picker-row">
+            <div className={isUpNextSelected ? "list-row-controls is-selected" : "list-row-controls"}>
+              <button
+                className="list-select"
+                type="button"
+                aria-pressed={isUpNextSelected}
+                disabled={isAddingTask || isTaskUpdatePending}
+                onClick={onSelectUpNext}
+              >
+                Up Next
+              </button>
+            </div>
+          </div>
+        )}
         {isLoading ? (
           <p className="panel-message" role="status">Loading task lists...</p>
         ) : error ? (
@@ -218,19 +237,19 @@ export default function TaskListsPanel({
                 key={taskList.id}
                 name={taskList.name}
                 isSelected={selectedListId === taskList.id}
-                isSelectionDisabled={isAddingTask || isMovingTask}
+                isSelectionDisabled={isAddingTask || isTaskUpdatePending}
                 onSelect={() => onSelect(taskList.id)}
                 onRename={(name) => handleRenameTaskList(taskList.id, name)}
-                isDeletionDisabled={isMovingTask || (isAddingTask && selectedListId === taskList.id)}
+                isDeletionDisabled={isTaskUpdatePending || (isAddingTask && selectedListId === taskList.id)}
                 onDelete={() => handleDeleteTaskList(taskList.id)}
               />
             ))}
           </ul>
         )}
       </section>
-      {!isLoading && !error && taskLists.length > 0 && (
+      {!isLoading && !error && (taskLists.length > 0 || isUpNextSelected) && (
         <section className="planner-panel tasks-panel" aria-labelledby="tasks-heading">
-          <h2 id="tasks-heading">{selectedListName ?? "Tasks"}</h2>
+          <h2 id="tasks-heading">{isUpNextSelected ? "Up Next" : selectedListName ?? "Tasks"}</h2>
           {children(taskLists)}
         </section>
       )}

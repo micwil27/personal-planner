@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
+import { localDateKey } from "./taskDates";
 import "./TasksPanel.css";
 
 interface Task {
@@ -174,12 +175,7 @@ export default function TasksPanel({
     setLoadAttempt((attempt) => attempt + 1);
   }
 
-  const now = new Date();
-  const today = [
-    String(now.getFullYear()).padStart(4, "0"),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
+  const today = localDateKey();
   const isOverdue = (task: Task) =>
     !task.completed && task.dueAt !== null && task.dueAt.slice(0, 10) < today;
 

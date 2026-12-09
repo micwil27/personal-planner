@@ -1,0 +1,57 @@
+.up-next-group { margin-top: 1rem; }
+
+.up-next-group h3 {
+  margin: 0;
+  font: 700 1.25rem/1.2 Georgia, "Times New Roman", serif;
+  color: var(--green-dark);
+}
+
+.up-next-group .up-next-overdue { color: var(--danger); }
+
+.up-next-group ul {
+  list-style: none;
+  padding: 0;
+  margin: .4rem 0 0;
+}
+
+.up-next-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: .35rem .75rem;
+  padding: .5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.up-next-row:last-child { border-bottom: 1px solid var(--border); }
+
+.up-next-row label {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  overflow-wrap: anywhere;
+}
+
+.up-next-row input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.up-next-row [role="alert"] { grid-column: 1 / -1; }
+
+.up-next-task-source, .up-next-empty {
+  color: var(--muted);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.up-next-task-source { text-align: end; }
+.up-next-empty { margin-top: .25rem; }
+
+@media (max-width: 35rem) {
+  .up-next-row { grid-template-columns: minmax(0, 1fr); }
+  .up-next-task-source { text-align: start; padding-inline-start: 1.8rem; }
+}
