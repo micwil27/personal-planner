@@ -88,7 +88,7 @@ tasksRouter.post("/", async (req, res) => {
 
 tasksRouter.patch("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
-  const { completed, title, dueAt } = req.body ?? {};
+  const { completed, title, dueAt, description } = req.body ?? {};
   const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
   if (!Number.isSafeInteger(taskId) || taskId <= 0) {
@@ -98,8 +98,11 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
-  if (title === undefined && completed === undefined && dueAt === undefined) {
-    res.status(400).json({ message: "A title, completion status, or due date is required" });
+  if (
+    title === undefined && completed === undefined &&
+    dueAt === undefined && description === undefined
+  ) {
+    res.status(400).json({ message: "At least one task field is required" });
     return;
   }
 
@@ -114,6 +117,12 @@ tasksRouter.patch("/:id", async (req, res) => {
     });
     return;
   }
+  if (description !== undefined && description !== null && typeof description !== "string") {
+    res.status(400).json({ message: "Description must be a string or null" });
+    return;
+  }
+
+  const notes = typeof description === "string" ? description.trim() || null : description;
   let dueDate: string | null | undefined;
   if (dueAt === null) {
     dueDate = null;
@@ -130,7 +139,7 @@ tasksRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate);
+    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes);
 
     if (!task) {
       res.status(404).json({

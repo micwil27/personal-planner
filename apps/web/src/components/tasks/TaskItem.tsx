@@ -7,7 +7,12 @@ interface TaskItemProps {
   onToggle: () => Promise<void>;
   dueDate: string;
   isOverdue: boolean;
-  onSave: (title: string, dueDate?: string | null) => Promise<void>;
+  description: string | null;
+  onSave: (changes: {
+    title: string;
+    dueAt?: string | null;
+    description?: string | null;
+  }) => Promise<void>;
   onDelete: () => Promise<void>;
 }
 
@@ -17,6 +22,7 @@ export default function TaskItem({
   onToggle,
   dueDate,
   isOverdue,
+  description,
   onSave,
   onDelete,
 }: TaskItemProps) {
@@ -25,6 +31,7 @@ export default function TaskItem({
   >(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const [draftDueDate, setDraftDueDate] = useState("");
+  const [draftNotes, setDraftNotes] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -60,7 +67,12 @@ export default function TaskItem({
     setSaveError(null);
     setPendingAction("save");
     try {
-      await onSave(nextTitle, draftDueDate === dueDate ? undefined : draftDueDate || null);
+      const notes = draftNotes.trim();
+      await onSave({
+        title: nextTitle,
+        dueAt: draftDueDate === dueDate ? undefined : draftDueDate || null,
+        description: draftNotes === (description ?? "") ? undefined : notes || null,
+      });
       setDraftTitle(null);
     } catch (error) {
       console.error("Failed to save task:", error);
@@ -83,6 +95,7 @@ export default function TaskItem({
         />
         <span className="task-details">
           <span className="task-name">{title}</span>
+          {description && <span className="task-notes">{description}</span>}
           {dueDate && (
             <span className={isOverdue ? "task-due-date is-overdue" : "task-due-date"}>
               {isOverdue ? "Overdue " : "Due "}
@@ -117,6 +130,15 @@ export default function TaskItem({
               disabled={pendingAction === "save"}
             />
           </label>
+          <label className="task-notes-field">
+            Notes
+            <textarea
+              value={draftNotes}
+              onChange={(event) => setDraftNotes(event.target.value)}
+              rows={3}
+              disabled={pendingAction === "save"}
+            />
+          </label>
           <button
             type="submit"
             disabled={pendingAction === "save" || draftTitle.trim() === ""}
@@ -145,6 +167,7 @@ export default function TaskItem({
           onClick={() => {
             setDraftTitle(title);
             setDraftDueDate(dueDate);
+            setDraftNotes(description ?? "");
           }}
         >
           <ActionIcon name="edit" />

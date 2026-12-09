@@ -18,15 +18,16 @@
 
 - Sort tasks by earliest due date, with undated tasks last. The sort works with completion filters and keeps the original list order available.
 
+- Add, edit, and clear task notes using the existing description field. Saved notes appear below the task title.
+
 ## Next
 
-1. **Edit task notes.** Let users add, change, or clear the existing description field. Practice distinguishing an omitted field from a request to clear it.
+1. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
 
 ## Later
 
-2. **Search within the selected list.** Find tasks by title and show a message when nothing matches. Practice combining search with filters and sorting.
-3. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
-4. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
+2. **Move tasks between lists.** Let users pick a destination list. Practice updating the relationship through the API and refreshing the current view after a successful move.
+3. **Add automated regression checks.** Start with failed saves, retries, and list switches while a request is pending. Practice turning browser smoke checks into repeatable tests.
 
 ## Before sharing the planner
 

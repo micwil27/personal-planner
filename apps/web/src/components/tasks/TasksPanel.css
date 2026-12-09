@@ -80,6 +80,15 @@
   min-width: 0;
 }
 
+.task-notes {
+  white-space: pre-wrap;
+  font-size: .875rem;
+  color: var(--muted);
+}
+
+.planner-form .task-notes-field { flex-basis: 100%; }
+.task-notes-field textarea { resize: vertical; }
+
 .task-due-date {
   font-size: .8125rem;
   color: var(--muted);

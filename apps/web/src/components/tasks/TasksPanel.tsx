@@ -83,7 +83,7 @@ export default function TasksPanel({
 
   async function saveTaskUpdate(
     taskId: number,
-    changes: Partial<Pick<Task, "title" | "completed" | "dueAt">>,
+    changes: Partial<Pick<Task, "title" | "completed" | "dueAt" | "description">>,
   ) {
     const response = await fetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
@@ -272,7 +272,8 @@ export default function TasksPanel({
               dueDate={task.dueAt?.slice(0, 10) ?? ""}
               isOverdue={isOverdue(task)}
               onToggle={() => handleToggleTask(task)}
-              onSave={(title, dueAt) => saveTaskUpdate(task.id, { title, dueAt })}
+              description={task.description}
+              onSave={(changes) => saveTaskUpdate(task.id, changes)}
               onDelete={() => handleDeleteTask(task.id)}
             />
           ))}

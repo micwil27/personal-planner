@@ -111,7 +111,8 @@
   font-weight: 650;
 }
 
-.planner-form input {
+.planner-form input,
+.planner-form textarea {
   display: block;
   width: 100%;
   min-height: 2.35rem;
