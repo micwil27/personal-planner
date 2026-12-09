@@ -12,19 +12,19 @@ interface Task {
   updatedAt: string;
 }
 
-interface TaskListPanelProps {
+interface TasksPanelProps {
   listId: number;
   isAddingTask: boolean;
   isAddTaskDisabled: boolean;
   onAddingTaskChange: (isAdding: boolean) => void;
 }
 
-export default function TaskListPanel({
+export default function TasksPanel({
   listId,
   isAddingTask,
   isAddTaskDisabled,
   onAddingTaskChange,
-}: TaskListPanelProps) {
+}: TasksPanelProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAddTaskFormOpen, setIsAddTaskFormOpen] = useState(false);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import TaskListsPanel from "./TaskListsPanel";
-import TaskListPanel from "./TaskListPanel";
+import TasksPanel from "./TasksPanel";
 import "./App.css";
 
 function App() {
@@ -41,7 +41,7 @@ function App() {
         {selectedListId === null ? (
           <p>Select a task list to view its tasks.</p>
         ) : (
-          <TaskListPanel
+          <TasksPanel
             key={selectedListId}
             listId={selectedListId}
             isAddingTask={isAddingTask}
