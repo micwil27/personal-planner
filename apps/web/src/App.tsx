@@ -121,6 +121,20 @@ function App() {
     }
   }
 
+  async function handleDeleteTask(taskId: number) {
+    const response = await fetch(`/api/tasks/${taskId}`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to delete task");
+    }
+
+    setTasks((previousTasks) =>
+      previousTasks.filter((task) => task.id !== taskId),
+    );
+  }
+
   useEffect(() => {
     fetchTaskLists();
   }, []);
@@ -215,6 +229,7 @@ function App() {
                   title={task.title}
                   completed={task.completed}
                   onToggle={() => handleToggleTask(task)}
+                  onDelete={() => handleDeleteTask(task.id)}
                 />
               ))}
             </ul>
