@@ -1,6 +1,6 @@
 import { useState } from "react";
-import TaskListsPanel from "./TaskListsPanel";
-import TasksPanel from "./TasksPanel";
+import TaskListsPanel from "./components/task-lists/TaskListsPanel";
+import TasksPanel from "./components/tasks/TasksPanel";
 import "./App.css";
 
 function App() {
