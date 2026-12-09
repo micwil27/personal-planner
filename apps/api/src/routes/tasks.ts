@@ -88,7 +88,8 @@ tasksRouter.post("/", async (req, res) => {
 
 tasksRouter.patch("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
-  const { completed } = req.body ?? {};
+  const { completed, title } = req.body ?? {};
+  const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
   if (!Number.isSafeInteger(taskId) || taskId <= 0) {
     res.status(400).json({
@@ -97,14 +98,24 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
-  if (typeof completed !== "boolean") {
+  if (title === undefined && completed === undefined) {
+    res.status(400).json({ message: "A title or completion status is required" });
+    return;
+  }
+
+  if (title !== undefined && (!trimmedTitle || trimmedTitle.length > 255)) {
+    res.status(400).json({ message: "A valid title is required" });
+    return;
+  }
+
+  if (completed !== undefined && typeof completed !== "boolean") {
     res.status(400).json({
       message: "completed must be a boolean",
     });
     return;
   }
   try {
-    const task = await updateTask(taskId, completed);
+    const task = await updateTask(taskId, trimmedTitle, completed ?? null);
 
     if (!task) {
       res.status(404).json({

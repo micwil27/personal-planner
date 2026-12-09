@@ -93,29 +93,29 @@ function App() {
     // We'll handle the response next.
   }
 
+  async function saveTaskUpdate(
+    taskId: number,
+    changes: Partial<Pick<Task, "title" | "completed">>,
+  ) {
+    const response = await fetch(`/api/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to update task");
+    }
+
+    const updatedTask: Task = await response.json();
+    setTasks((previousTasks) =>
+      previousTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
+    );
+  }
+
   async function handleToggleTask(task: Task) {
     try {
-      const response = await fetch(`/api/tasks/${task.id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          completed: !task.completed,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update task");
-      }
-
-      const updatedTask: Task = await response.json();
-
-      setTasks((previousTasks) =>
-        previousTasks.map((currentTask) =>
-          currentTask.id === updatedTask.id ? updatedTask : currentTask,
-        ),
-      );
+      await saveTaskUpdate(task.id, { completed: !task.completed });
     } catch (error) {
       console.error("Failed to update task:", error);
     }
@@ -229,6 +229,7 @@ function App() {
                   title={task.title}
                   completed={task.completed}
                   onToggle={() => handleToggleTask(task)}
+                  onSaveTitle={(title) => saveTaskUpdate(task.id, { title })}
                   onDelete={() => handleDeleteTask(task.id)}
                 />
               ))}
