@@ -23,9 +23,10 @@ function App() {
     selectedListId !== null && deletingListIds.includes(selectedListId);
 
   return (
-    <main>
-      <h1>Personal Planner</h1>
-      <p>Your planning starts here.</p>
+    <main className="planner">
+      <header className="planner-header">
+        <h1>Personal Planner</h1>
+      </header>
 
       <TaskListsPanel
         selectedListId={selectedListId}
@@ -36,10 +37,8 @@ function App() {
         onDeletingListChange={handleDeletingListChange}
         onListDeleted={handleListDeleted}
       >
-        <h2>Tasks</h2>
-
         {selectedListId === null ? (
-          <p>Select a task list to view its tasks.</p>
+          <p className="panel-message">Select a task list to view its tasks.</p>
         ) : (
           <TasksPanel
             key={selectedListId}

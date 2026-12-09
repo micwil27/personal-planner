@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import TaskListItem from "./TaskListItem";
+import "./TaskListsPanel.css";
 
 interface TaskList {
   id: number;
@@ -158,14 +159,16 @@ export default function TaskListsPanel({
     fetchTaskLists();
   }, []);
 
+  const selectedListName = taskLists.find((list) => list.id === selectedListId)?.name;
+
   return (
-    <>
-      <section aria-labelledby="task-lists-heading">
+    <div className="planner-layout">
+      <section className="planner-panel lists-panel" aria-labelledby="task-lists-heading">
         <h2 id="task-lists-heading">My Task Lists</h2>
         {!isLoading &&
           !error &&
           (isCreateListFormOpen ? (
-            <form onSubmit={handleCreateTaskList}>
+            <form className="planner-form" onSubmit={handleCreateTaskList}>
               <label>
                 New list name
                 <input
@@ -177,6 +180,7 @@ export default function TaskListsPanel({
                 />
               </label>
               <button
+                className="primary-button"
                 type="submit"
                 disabled={isCreatingList || isAddingTask || newListName.trim() === ""}
               >
@@ -192,21 +196,21 @@ export default function TaskListsPanel({
               {createListError && <p role="alert">{createListError}</p>}
             </form>
           ) : (
-            <button type="button" onClick={() => setIsCreateListFormOpen(true)}>
+            <button className="primary-button" type="button" onClick={() => setIsCreateListFormOpen(true)}>
               Create new task list
             </button>
           ))}
         {isLoading ? (
-          <p>Loading task lists...</p>
+          <p className="panel-message" role="status">Loading task lists...</p>
         ) : error ? (
-          <div>
-            <p>{error}</p>
+          <div className="panel-message">
+            <p role="alert">{error}</p>
             <button onClick={handleRetryTaskLists}>Retry</button>
           </div>
         ) : taskLists.length === 0 ? (
-          <p>You don't have any task lists yet.</p>
+          <p className="panel-message">You don't have any task lists yet.</p>
         ) : (
-          <ul>
+          <ul className="list-picker">
             {taskLists.map((taskList) => (
               <TaskListItem
                 key={taskList.id}
@@ -222,7 +226,12 @@ export default function TaskListsPanel({
           </ul>
         )}
       </section>
-      {!isLoading && !error && taskLists.length > 0 && children}
-    </>
+      {!isLoading && !error && taskLists.length > 0 && (
+        <section className="planner-panel tasks-panel" aria-labelledby="tasks-heading">
+          <h2 id="tasks-heading">{selectedListName ?? "Tasks"}</h2>
+          {children}
+        </section>
+      )}
+    </div>
   );
 }

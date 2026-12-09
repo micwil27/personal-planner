@@ -1,0 +1,53 @@
+.planner-panel.lists-panel { background: var(--paper-warm); }
+.lists-panel h2 { margin-bottom: .85rem; }
+.tasks-panel h2 { margin-bottom: .9rem; }
+
+.list-picker { margin-top: .85rem; }
+
+.list-picker-row {
+  padding: .55rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.list-row-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .35rem;
+  padding: .15rem .2rem;
+  border: 1px solid transparent;
+  border-radius: .45rem;
+}
+
+.list-row-controls.is-selected {
+  background: var(--green-light);
+  border-color: #829672;
+  color: var(--green-dark);
+  box-shadow: inset 3px 0 var(--green);
+}
+
+.planner .list-select {
+  display: block;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  border-color: transparent;
+  background: transparent;
+}
+
+.planner .list-row-controls.is-selected button:hover:not(:disabled) {
+  background: #d1dfc6;
+}
+
+.list-actions {
+  display: flex;
+  gap: .4rem;
+}
+
+.planner .list-actions button:hover:not(:disabled) {
+  background: #eee7d7;
+}
+
+.list-picker-row .planner-form { margin-top: .4rem; }
+.task-row .planner-form, .task-row > [role="alert"] { grid-column: 1 / -1; }

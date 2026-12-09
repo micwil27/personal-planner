@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
+import "./TasksPanel.css";
 
 interface Task {
   id: number;
@@ -31,6 +32,8 @@ export default function TasksPanel({
   const [tasks, setTasks] = useState<Task[]>([]);
   const [completionFilter, setCompletionFilter] = useState<CompletionFilter>("All");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isAddTaskFormOpen, setIsAddTaskFormOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
@@ -43,7 +46,7 @@ export default function TasksPanel({
 
   async function handleAddTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isAddingTask || isAddTaskDisabled || isLoading || newTaskTitle.trim() === "") {
+    if (isAddingTask || isAddTaskDisabled || isLoading || loadError || newTaskTitle.trim() === "") {
       return;
     }
     setAddTaskError(null);
@@ -142,6 +145,7 @@ export default function TasksPanel({
         }
 
         console.error("Failed to fetch tasks:", error);
+        setLoadError("Unable to load tasks. Please try again.");
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -154,7 +158,13 @@ export default function TasksPanel({
     return () => {
       controller.abort();
     };
-  }, [listId]);
+  }, [listId, loadAttempt]);
+
+  function retryLoadingTasks() {
+    setIsLoading(true);
+    setLoadError(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   const visibleTasks = tasks.filter(
     (task) => completionFilter === "All" || task.completed === (completionFilter === "Completed"),
@@ -163,7 +173,7 @@ export default function TasksPanel({
   return (
     <>
       {isAddTaskFormOpen ? (
-        <form onSubmit={handleAddTask}>
+        <form className="planner-form add-task-form" onSubmit={handleAddTask}>
           <label>
             New task title
             <input
@@ -175,9 +185,10 @@ export default function TasksPanel({
             />
           </label>
           <button
+            className="primary-button"
             type="submit"
             disabled={
-              isAddingTask || isLoading || isAddTaskDisabled || newTaskTitle.trim() === ""
+              isAddingTask || isLoading || isAddTaskDisabled || !!loadError || newTaskTitle.trim() === ""
             }
           >
             {isAddingTask ? "Adding..." : "Add Task"}
@@ -188,12 +199,12 @@ export default function TasksPanel({
           {addTaskError && <p role="alert">{addTaskError}</p>}
         </form>
       ) : (
-        <button type="button" onClick={() => setIsAddTaskFormOpen(true)}>
+        <button className="primary-button add-task-button" type="button" onClick={() => setIsAddTaskFormOpen(true)}>
           Add new task
         </button>
       )}
-      {!isLoading && (
-        <div role="group" aria-label="Filter tasks by completion">
+      {!isLoading && !loadError && (
+        <div className="task-filters" role="group" aria-label="Filter tasks by completion">
           {completionFilters.map((filter) => (
             <button
               key={filter}
@@ -207,13 +218,18 @@ export default function TasksPanel({
         </div>
       )}
       {isLoading ? (
-        <p>Loading tasks...</p>
+        <p className="panel-message" role="status">Loading tasks...</p>
+      ) : loadError ? (
+        <div className="panel-message">
+          <p role="alert">{loadError}</p>
+          <button type="button" onClick={retryLoadingTasks}>Retry</button>
+        </div>
       ) : tasks.length === 0 ? (
-        <p>This list doesn't have any tasks yet.</p>
+        <p className="panel-message">This list doesn't have any tasks yet.</p>
       ) : visibleTasks.length === 0 ? (
-        <p>No {completionFilter.toLowerCase()} tasks in this list.</p>
+        <p className="panel-message">No {completionFilter.toLowerCase()} tasks in this list.</p>
       ) : (
-        <ul>
+        <ul className="task-rows">
           {visibleTasks.map((task) => (
             <TaskItem
               key={task.id}

@@ -1,3 +1,4 @@
+import ActionIcon from "../ActionIcon";
 import { useState, type FormEvent } from "react";
 
 interface TaskItemProps {
@@ -67,28 +68,20 @@ export default function TaskItem({
   const isEditing = draftTitle !== null;
 
   return (
-    <li>
-      <label>
+    <li className="task-row">
+      <label className="task-title">
         <input
           type="checkbox"
           checked={completed}
           disabled={pendingAction !== null || isEditing}
           onChange={handleChange}
         />
-        <span style={{ textDecoration: completed ? "line-through" : "none" }}>
+        <span>
           {title}
         </span>
       </label>
-      <button
-        type="button"
-        aria-label={pendingAction === "delete" ? `Deleting ${title}` : `Delete ${title}`}
-        disabled={pendingAction !== null || isEditing}
-        onClick={handleDelete}
-      >
-        {pendingAction === "delete" ? "Deleting..." : "Delete"}
-      </button>
       {isEditing ? (
-        <form onSubmit={handleSaveTitle}>
+        <form className="planner-form" onSubmit={handleSaveTitle}>
           <label>
             Task title
             <input
@@ -120,13 +113,25 @@ export default function TaskItem({
       ) : (
         <button
           type="button"
+          className="task-edit icon-button"
           aria-label={`Edit ${title}`}
+          title="Edit task"
           disabled={pendingAction !== null}
           onClick={() => setDraftTitle(title)}
         >
-          Edit
+          <ActionIcon name="edit" />
         </button>
       )}
+      <button
+        className="danger-button task-delete icon-button"
+        type="button"
+        aria-label={pendingAction === "delete" ? `Deleting ${title}` : `Delete ${title}`}
+        title={pendingAction === "delete" ? "Deleting task" : "Delete task"}
+        disabled={pendingAction !== null || isEditing}
+        onClick={handleDelete}
+      >
+        <ActionIcon name="delete" />
+      </button>
       {deleteError && <p role="alert">{deleteError}</p>}
     </li>
   );
