@@ -34,27 +34,26 @@ function App() {
   const [selectedListId, setSelectedListId] = useState<number | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
 
-  async function fetchTaskLists(isRetry = false) {
-    if (isRetry) {
-      setIsLoading(true);
-      setError(null);
-    }
+  function fetchTaskLists() {
+    return fetch("/api/task-lists/user/1")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch task lists");
+        }
+        return response.json() as Promise<TaskList[]>;
+      })
+      .then(setTaskLists)
+      .catch((error) => {
+        console.error("Failed to fetch task lists: ", error);
+        setError("Unable to load task lists. Please try again.");
+      })
+      .finally(() => setIsLoading(false));
+  }
 
-    try {
-      const response = await fetch("/api/task-lists/user/1");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch task lists");
-      }
-
-      const data: TaskList[] = await response.json();
-      setTaskLists(data);
-    } catch (error) {
-      console.error("Failed to fetch task lists: ", error);
-      setError("Unable to load task lists. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+  function handleRetryTaskLists() {
+    setIsLoading(true);
+    setError(null);
+    void fetchTaskLists();
   }
 
   async function handleAddTask() {
@@ -176,7 +175,7 @@ function App() {
       ) : error ? (
         <div>
           <p>{error}</p>
-          <button onClick={() => fetchTaskLists(true)}>Retry</button>
+          <button onClick={handleRetryTaskLists}>Retry</button>
         </div>
       ) : taskLists.length === 0 ? (
         <p>You don't have any task lists yet.</p>
