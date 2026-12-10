@@ -1,10 +1,12 @@
 import { useState } from "react";
+import CalendarPanel from "./components/calendar/CalendarPanel";
 import TaskListsPanel from "./components/task-lists/TaskListsPanel";
 import UpNextPanel from "./components/tasks/UpNextPanel";
 import TasksPanel from "./components/tasks/TasksPanel";
 import "./App.css";
 
 function App() {
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [selectedView, setSelectedView] = useState<number | "up-next" | null>(null);
   const isUpNextSelected = selectedView === "up-next";
   const selectedListId = typeof selectedView === "number" ? selectedView : null;
@@ -38,9 +40,27 @@ function App() {
     <main className="planner">
       <header className="planner-header">
         <h1>Personal Planner</h1>
+        <nav className="planner-navigation" aria-label="Planner views">
+          <button
+            type="button"
+            aria-pressed={!isCalendarOpen}
+            onClick={() => setIsCalendarOpen(false)}
+          >
+            Tasks
+          </button>
+          <button
+            type="button"
+            aria-pressed={isCalendarOpen}
+            disabled={isAddingTask || isCreatingList || pendingTaskUpdates > 0 || deletingListIds.length > 0}
+            onClick={() => setIsCalendarOpen(true)}
+          >
+            Calendar
+          </button>
+        </nav>
       </header>
 
       <TaskListsPanel
+        isCalendarOpen={isCalendarOpen}
         selectedListId={selectedListId}
         isAddingTask={isAddingTask}
         isTaskUpdatePending={pendingTaskUpdates > 0}
@@ -53,7 +73,9 @@ function App() {
         onDeletingListChange={handleDeletingListChange}
         onListDeleted={handleListDeleted}
       >
-        {(taskLists) => isUpNextSelected ? (
+        {(taskLists) => isCalendarOpen ? (
+          <CalendarPanel taskLists={taskLists} />
+        ) : isUpNextSelected ? (
           <UpNextPanel taskLists={taskLists} onTaskUpdateChange={handleTaskUpdateChange} />
         ) : selectedListId === null ? (
           <p className="panel-message">Select a task list to view its tasks.</p>

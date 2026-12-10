@@ -13,9 +13,26 @@
 }
 
 .planner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .65rem 1.25rem;
   border-bottom: 1px solid #8a9a72;
   margin-bottom: 1.5rem;
   padding-bottom: .7rem;
+}
+
+.planner-navigation {
+  display: flex;
+  gap: .4rem;
+}
+
+.planner .planner-navigation button[aria-pressed="true"] {
+  border-color: #829672;
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-weight: 700;
 }
 
 .planner h1, .planner h2 {

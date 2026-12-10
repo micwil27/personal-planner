@@ -14,6 +14,7 @@ interface TaskList {
 const currentUserId = 1;
 
 interface TaskListsPanelProps {
+  isCalendarOpen: boolean;
   selectedListId: number | null;
   isUpNextSelected: boolean;
   onSelectUpNext: () => void;
@@ -29,6 +30,7 @@ interface TaskListsPanelProps {
 }
 
 export default function TaskListsPanel({
+  isCalendarOpen,
   selectedListId,
   isUpNextSelected,
   onSelectUpNext,
@@ -216,6 +218,19 @@ export default function TaskListsPanel({
   const activeLists = taskLists.filter((list) => !list.archivedAt);
   const archivedLists = taskLists.filter((list) => Boolean(list.archivedAt));
   const selectedListName = activeLists.find((list) => list.id === selectedListId)?.name;
+
+  if (isCalendarOpen) {
+    if (isLoading) return <p className="panel-message" role="status">Loading task lists...</p>;
+    if (error) {
+      return (
+        <div className="panel-message">
+          <p role="alert">{error}</p>
+          <button type="button" onClick={handleRetryTaskLists}>Retry</button>
+        </div>
+      );
+    }
+    return children(activeLists);
+  }
 
   return (
     <div className="planner-layout">

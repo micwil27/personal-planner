@@ -32,9 +32,7 @@
 
 - Archive and restore task lists with their tasks and schedules intact. Archived lists are hidden from the active picker and Up Next. A single list options button groups Rename, Archive, and Delete.
 
-## Next
-
-1. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
+- View dated tasks from active lists in a month calendar beside Tasks. Browse months and inspect a selected day, including scheduled repeats and completed occurrences.
 
 ## Learning backlog
 

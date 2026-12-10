@@ -374,3 +374,72 @@ test("archives the selected list, hides its schedule from Up Next, and restores 
   await expect(page.getByText(task.description, { exact: true })).toBeVisible();
   expect(changes).toEqual([true, false, false]);
 });
+
+
+test("shows scheduled dates in Calendar, excludes archived lists, and returns to the selected list", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2028, 0, 31, 12));
+  await page.route("**/api/task-lists/user/1", (route) => route.fulfill({
+    json: [...lists, { id: 3, name: "Old list", archivedAt: "2028-01-01T00:00:00.000Z" }],
+  }));
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [
+    { ...tidyTask, title: "Sort the papers", dueAt: "2028-01-31T00:00:00.000Z" },
+    { ...tidyTask, id: 2, title: "Water plants", dueAt: "2028-01-31T00:00:00.000Z",
+      recurrence: "weekly", recurrenceEndsOn: "2028-02-28", occurrences: {
+        "2028-02-07": { status: "completed", title: "Water the plants" },
+        "2028-02-14": { status: "skipped" },
+      } },
+  ] }));
+  await page.route("**/api/tasks?listId=2", (route) => route.fulfill({ json: [
+    { ...tidyTask, id: 3, listId: 2, title: "Leap day errand", dueAt: "2028-02-29T00:00:00.000Z" },
+    { ...tidyTask, id: 4, listId: 2, title: "Undated errand" },
+  ] }));
+  const archivedRequests: string[] = [];
+  await page.route("**/api/tasks?listId=3", (route) => {
+    archivedRequests.push(route.request().url());
+    return route.fulfill({ json: [{ ...tidyTask, id: 5, listId: 3, title: "Archived task", dueAt: "2028-01-31T00:00:00.000Z" }] });
+  });
+
+  await page.goto("/");
+  const home = page.getByRole("button", { name: "Home", exact: true });
+  await home.click();
+  await expect(page.getByText("Sort the papers", { exact: true })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Planner views" });
+  await nav.getByRole("button", { name: "Calendar", exact: true }).click();
+  await expect(home).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "January 2028", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /January 31, 2028, 2 tasks/ })).toHaveAttribute("aria-current", "date");
+  await expect(page.getByText("Sort the papers", { exact: true })).toBeVisible();
+  await expect(page.getByText("Archived task", { exact: true })).toHaveCount(0);
+
+  const dates = page.getByRole("group", { name: "Choose a day with the arrow keys" });
+  await dates.getByRole("button", { name: /January 31, 2028/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "February 2028", exact: true })).toBeVisible();
+  await expect(dates.getByRole("button", { name: /February 1, 2028/ })).toBeFocused();
+  await dates.getByRole("button", { name: /February 7, 2028, 1 task/ }).click();
+  await expect(page.getByText("Water the plants", { exact: true })).toBeVisible();
+  await expect(page.getByText("Home ? Completed", { exact: true })).toBeVisible();
+  await dates.getByRole("button", { name: /February 14, 2028/ }).click();
+  await expect(page.getByText("No tasks due on this date.")).toBeVisible();
+  await dates.getByRole("button", { name: /February 21, 2028, 1 task/ }).click();
+  await expect(page.getByText("Water plants", { exact: true })).toBeVisible();
+  await dates.getByRole("button", { name: /February 28, 2028/ }).click();
+  await expect(page.getByText("No tasks due on this date.")).toBeVisible();
+  await dates.getByRole("button", { name: /February 29, 2028, 1 task/ }).click();
+  await expect(page.getByText("Leap day errand", { exact: true })).toBeVisible();
+  await expect(page.getByText("Undated errand", { exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Next month", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "March 2028", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Previous month", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "February 2028", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "January 2028", exact: true })).toBeVisible();
+
+  await nav.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(home).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Sort the papers", { exact: true })).toBeVisible();
+  expect(archivedRequests).toEqual([]);
+});

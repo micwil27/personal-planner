@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ActionIcon from "../ActionIcon";
+import { fetchTasksForLists } from "./fetchTasksForLists";
 import { taskKey, tasksForView, type RecurringTask, type TaskInView } from "./taskOccurrences";
 import { formatTaskDate, localDateKey } from "./taskDates";
 import "./UpNextPanel.css";
@@ -45,14 +46,9 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
 
     async function loadTasks() {
       try {
-        const lists = await Promise.all(listKey.split(",").map(async (id) => {
-          const response = await fetch(`/api/tasks?listId=${id}`, { signal: controller.signal });
-          if (!response.ok) throw new Error("Failed to fetch dated tasks");
-          return response.json() as Promise<UpcomingTask[]>;
-        }));
-
+        const tasks = await fetchTasksForLists<UpcomingTask>(listKey.split(","), controller.signal);
         if (controller.signal.aborted) return;
-        setLoaded({ listKey, tasks: lists.flat() });
+        setLoaded({ listKey, tasks });
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Failed to load Up Next:", error);

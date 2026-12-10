@@ -37,14 +37,7 @@ export function tasksForView<T extends RecurringTask>(
   if (view === "list") {
     for (const [date, event] of Object.entries(history)) {
       if (event.status === "completed") {
-        entries.push({
-          ...task,
-          title: event.title ?? task.title,
-          description: event.description === undefined ? task.description : event.description,
-          dueAt: date,
-          completed: true,
-          occurrenceDate: date,
-        });
+        entries.push(completedOccurrence(task, date, event));
       }
     }
   }
@@ -78,6 +71,55 @@ export function tasksForView<T extends RecurringTask>(
   for (let day = next; day < end && day <= current + 120; day += step) {
     const date = dayKey(day);
     if (!history[date]) addPending(date);
+  }
+  return entries;
+}
+
+function completedOccurrence<T extends RecurringTask>(
+  task: T,
+  date: string,
+  event: NonNullable<RecurringTask["occurrences"]>[string],
+): TaskInView<T> {
+  return {
+    ...task,
+    title: event.title ?? task.title,
+    description: event.description === undefined ? task.description : event.description,
+    dueAt: date,
+    completed: true,
+    occurrenceDate: date,
+  };
+}
+
+export function tasksInDateRange<T extends RecurringTask>(
+  task: T,
+  firstDate: string,
+  lastDate: string,
+): TaskInView<T>[] {
+  const history = task.occurrences ?? {};
+  const entries = Object.entries(history).flatMap(([date, event]) =>
+    event.status === "completed" && date >= firstDate && date <= lastDate
+      ? [completedOccurrence(task, date, event)]
+      : [],
+  );
+
+  const dueDate = task.dueAt?.slice(0, 10);
+  if (!dueDate) return entries;
+  if (!task.recurrence) {
+    return dueDate >= firstDate && dueDate <= lastDate ? [...entries, task] : entries;
+  }
+
+  const start = dayNumber(dueDate);
+  const step = task.recurrence === "weekly" ? 7 : 1;
+  const first = start + Math.max(0, Math.ceil((dayNumber(firstDate) - start) / step)) * step;
+  const end = Math.min(
+    dayNumber(lastDate),
+    task.recurrenceEndsOn ? dayNumber(task.recurrenceEndsOn) - 1 : lastSupportedDay,
+  );
+  for (let day = first; day <= end; day += step) {
+    const date = dayKey(day);
+    if (!history[date]) {
+      entries.push({ ...task, dueAt: date, completed: false, occurrenceDate: date });
+    }
   }
   return entries;
 }
