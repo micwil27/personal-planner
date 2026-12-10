@@ -2,12 +2,16 @@
 .lists-panel h2 { margin-bottom: .85rem; }
 .tasks-panel h2 { margin-bottom: .9rem; }
 
+.create-list-button { margin-bottom: .65rem; }
 .list-picker { margin-top: .85rem; }
+.up-next-entry + .list-picker { margin-top: 0; }
 
 .list-picker-row {
   padding: .55rem 0;
   border-top: 1px solid var(--border);
 }
+
+.list-picker-row.up-next-entry { padding-bottom: .25rem; }
 
 .list-row-controls {
   display: grid;

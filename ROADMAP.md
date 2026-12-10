@@ -26,7 +26,7 @@
 
 - Run automated browser regression checks for failed task saves, retry, duplicate submissions, and switching lists during a pending load.
 
-- View incomplete dated tasks across lists in stacked Overdue, Today, and Upcoming groups. Up Next shows each task's original list and lets users complete tasks in place.
+- View incomplete dated tasks across lists in stacked Overdue, Today, and Upcoming groups. Up Next has a compact sidebar entry, shows each task's original list, and lets users complete tasks in place.
 
 ## Next
 

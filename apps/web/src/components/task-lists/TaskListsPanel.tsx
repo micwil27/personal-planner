@@ -202,12 +202,12 @@ export default function TaskListsPanel({
               {createListError && <p role="alert">{createListError}</p>}
             </form>
           ) : (
-            <button className="primary-button" type="button" onClick={() => setIsCreateListFormOpen(true)}>
+            <button className="primary-button create-list-button" type="button" onClick={() => setIsCreateListFormOpen(true)}>
               Create new task list
             </button>
           ))}
         {!isLoading && !error && (
-          <div className="list-picker-row">
+          <div className="list-picker-row up-next-entry">
             <div className={isUpNextSelected ? "list-row-controls is-selected" : "list-row-controls"}>
               <button
                 className="list-select"
