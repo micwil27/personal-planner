@@ -9,15 +9,8 @@ import {
   deleteTaskList,
 } from "../services/taskListService.js";
 
-taskListsRouter.get("/user/:userId", async (req, res) => {
-  const userId = Number(req.params.userId);
-
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    res.status(400).json({
-      message: "A valid userId is required",
-    });
-    return;
-  }
+taskListsRouter.get("/", async (_req, res) => {
+  const userId: number = res.locals.userId;
 
   try {
     const taskLists = await getTaskListsByUserId(userId);
@@ -28,14 +21,8 @@ taskListsRouter.get("/user/:userId", async (req, res) => {
 });
 
 taskListsRouter.post("/", async (req, res) => {
-  const { userId, name } = req.body ?? {};
-
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    res.status(400).json({
-      message: "A valid userId is required",
-    });
-    return;
-  }
+  const { name } = req.body ?? {};
+  const userId: number = res.locals.userId;
 
   if (
     typeof name !== "string" ||
@@ -80,7 +67,7 @@ taskListsRouter.patch("/:id", async (req, res) => {
   const id = Number(req.params.id);
   const { name, archived } = req.body ?? {};
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
     res.status(400).json({
       message: "A valid id is required",
     });
@@ -108,7 +95,7 @@ taskListsRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const taskList = await updateTaskList(id, name === undefined ? null : name.trim(), archived);
+    const taskList = await updateTaskList(res.locals.userId, id, name === undefined ? null : name.trim(), archived);
 
     if (!taskList) {
       res.status(404).json({
@@ -139,7 +126,7 @@ taskListsRouter.patch("/:id", async (req, res) => {
 taskListsRouter.delete("/:id", async (req, res) => {
   const id = Number(req.params.id);
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
     res.status(400).json({
       message: "A valid id is required",
     });
@@ -147,7 +134,7 @@ taskListsRouter.delete("/:id", async (req, res) => {
   }
 
   try {
-    const deleted = await deleteTaskList(id);
+    const deleted = await deleteTaskList(res.locals.userId, id);
 
     if (!deleted) {
       res.status(404).json({

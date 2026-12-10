@@ -30,6 +30,7 @@ export async function createTaskList(
 }
 
 export async function updateTaskList(
+  userId: number,
   id: number,
   name: string | null,
   archived?: boolean,
@@ -43,19 +44,19 @@ export async function updateTaskList(
                ELSE archived_at
              END,
              updated_at = NOW()
-         WHERE id = $2
+         WHERE id = $2 AND user_id = $4
          RETURNING id, user_id AS "userId", name, archived_at AS "archivedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
-    [name, id, archived ?? null],
+    [name, id, archived ?? null, userId],
   );
 
   return result.rows[0];
 }
 
-export async function deleteTaskList(id: number): Promise<boolean> {
+export async function deleteTaskList(userId: number, id: number): Promise<boolean> {
   const result = await pool.query(
     `DELETE FROM task_lists
-     WHERE id = $1`,
-    [id],
+     WHERE id = $1 AND user_id = $2`,
+    [id, userId],
   );
 
   return result.rowCount === 1;

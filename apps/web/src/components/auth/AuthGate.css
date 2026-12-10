@@ -1,0 +1,5 @@
+.auth-panel { max-width: 30rem; margin-inline: auto; }
+.auth-panel h2 { margin-bottom: .75rem; }
+.auth-form { margin-bottom: .65rem; }
+.auth-form label { flex-basis: 100%; }
+.auth-error { color: var(--danger); }

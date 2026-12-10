@@ -34,20 +34,29 @@
 
 - View dated tasks from active lists in a month calendar beside Tasks. Browse months and inspect a selected day, including scheduled repeats and completed occurrences.
 
+- Add local sign-in, password confirmation for new accounts, account activation, and server-side ownership for lists and tasks. Verify with two accounts that task views, moves, and recurring updates stay within each account.
+
 ## Learning backlog
 
+- **Revisit sign-in and per-user access.** Trace account creation and password hashing, then follow sign-in, the session cookie, and logout. Use two test accounts to see how the API checks list and task ownership, including when moving a task. Reference commit: `feat: add local sign-in and per-user access`.
 - **Revisit recurring tasks.** Trace one repeat rule from its database row to the task list and Up Next. Follow a future completion, a single-date skip, and ending a series to see what gets stored and how completed history is preserved.
 - **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
 
 
 ## Next
 
-1. **Build sign-in and per-user access locally.** Replace the fixed user ID with the signed-in user's identity. Enforce list and task ownership in the API across regular lists, Up Next, Calendar, and task moves. With two test accounts, verify that each can work with its own data and that requests for the other account's data are denied.
+1. **Add scheduling details when creating a task.** Keep the title as the only required field and show an optional due date. Put notes and repeat settings under More options, require a date for repeating tasks, and save everything together in the selected list.
+
+## Then: MVP readiness for a private beta
+
+1. **Verify accounts and data access on private staging.** Deploy with a fresh database and sample data. Use two test accounts to verify sign-in, sign-out, and list and task ownership. Define and test a manual account-recovery process for invited testers.
+2. **Verify the hosted setup.** Check HTTPS, database migrations during deployment, and expected session behavior after a restart. Restore a database backup to verify that planner data can be recovered.
+3. **Test the complete planner workflow on desktop and mobile.** Create a list, add a repeating task, find it in Up Next and Calendar, complete one occurrence, then sign out and back in. Confirm the data and completion state persist.
+
+## Before public sign-up
+
+- Add email verification and self-service password reset before opening registration to the public.
 
 ## Later
 
-2. **Deploy a private staging copy.** Use a fresh database with sample data. Verify HTTPS, sign-in sessions, database migrations during deployment, and the two-account ownership checks in staging.
-
-## Before sharing the planner
-
-Decide when to open the planner to other people after sign-in, ownership checks, and the private staging verification are complete.
+- Revisit events and habits after the private beta.

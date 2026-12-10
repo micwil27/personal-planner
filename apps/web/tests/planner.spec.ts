@@ -17,7 +17,10 @@ const tidyTask = {
 test.beforeEach(async ({ page }) => {
   // Any API call that the scenario does not mock should never reach the database.
   await page.route("**/api/**", (route) => route.abort());
-  await page.route("**/api/task-lists/user/1", (route) =>
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { id: 1, displayName: "Planner tester", email: "planner@example.test" } }),
+  );
+  await page.route("**/api/task-lists", (route) =>
     route.fulfill({ json: lists }),
   );
 });
@@ -304,7 +307,7 @@ test("archives the selected list, hides its schedule from Up Next, and restores 
     recurrence: "weekly",
     occurrences: { "2026-12-16": { status: "skipped" } },
   };
-  await page.route("**/api/task-lists/user/1", (route) =>
+  await page.route("**/api/task-lists", (route) =>
     route.fulfill({ json: [home, { ...lists[1], archivedAt: null }] }),
   );
   await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [task] }));
@@ -378,7 +381,7 @@ test("archives the selected list, hides its schedule from Up Next, and restores 
 
 test("shows scheduled dates in Calendar, excludes archived lists, and returns to the selected list", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2028, 0, 31, 12));
-  await page.route("**/api/task-lists/user/1", (route) => route.fulfill({
+  await page.route("**/api/task-lists", (route) => route.fulfill({
     json: [...lists, { id: 3, name: "Old list", archivedAt: "2028-01-01T00:00:00.000Z" }],
   }));
   await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [
@@ -442,4 +445,70 @@ test("shows scheduled dates in Calendar, excludes archived lists, and returns to
   await expect(home).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Sort the papers", { exact: true })).toBeVisible();
   expect(archivedRequests).toEqual([]);
+});
+
+
+test("signs in and out and shows a failed sign-in", async ({ page }) => {
+  let session = false;
+  let loginAttempts = 0;
+  await page.route("**/api/auth/session", (route) => session
+    ? route.fulfill({ json: { id: 2, displayName: "Second user", email: "second@example.test" } })
+    : route.fulfill({ status: 401, json: { message: "Sign in to continue." } }));
+  await page.route("**/api/auth/login", (route) => {
+    if (++loginAttempts === 1) {
+      return route.fulfill({ status: 401, json: { message: "Email or password is incorrect." } });
+    }
+    session = true;
+    return route.fulfill({ json: { id: 2, displayName: "Second user", email: "second@example.test" } });
+  });
+  await page.route("**/api/auth/logout", (route) => {
+    session = false;
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto("/");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(page.getByRole("heading", { name: "My Task Lists" })).toHaveCount(0);
+  await page.getByLabel("Email", { exact: true }).fill("second@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("a local test passphrase");
+  await signIn.click();
+  await expect(page.getByRole("alert")).toHaveText("Email or password is incorrect.");
+  await signIn.click();
+  await expect(page.getByText("Second user", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Second user", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(signIn).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Task Lists" })).toHaveCount(0);
+});
+
+
+test("requires matching passwords before sending account registration", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ status: 401, json: { message: "Sign in to continue." } }),
+  );
+  const submissions: unknown[] = [];
+  await page.route("**/api/auth/register", (route) => {
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { id: 2, displayName: "New user", email: "new@example.test" } });
+  });
+
+  await page.goto("/");
+  const confirmation = page.getByLabel("Confirm password", { exact: true });
+  await expect(confirmation).toHaveCount(0);
+  await page.getByRole("button", { name: "Create an account", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("New user");
+  await page.getByLabel("Email", { exact: true }).fill("new@example.test");
+  const password = "a local test passphrase";
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await confirmation.fill("a different passphrase");
+  const submit = page.getByRole("button", { name: "Create account", exact: true });
+  await submit.click();
+  await expect(page.getByRole("alert")).toHaveText("Passwords do not match.");
+  expect(submissions).toEqual([]);
+
+  await confirmation.fill(password);
+  await submit.click();
+  await expect(page.getByText("New user", { exact: true })).toBeVisible();
+  expect(submissions).toEqual([{ displayName: "New user", email: "new@example.test", password }]);
 });

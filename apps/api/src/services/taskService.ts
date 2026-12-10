@@ -5,34 +5,38 @@ const taskFields = `id, list_id AS "listId", title, description, completed,
   due_at AS "dueAt", recurrence, recurrence_ends_on::text AS "recurrenceEndsOn",
   occurrences, created_at AS "createdAt", updated_at AS "updatedAt"`;
 
-export async function getTasksByListId(listId: number): Promise<Task[]> {
+export async function getTasksByListId(userId: number, listId: number): Promise<Task[] | undefined> {
+  const owned = await pool.query("SELECT 1 FROM task_lists WHERE id = $1 AND user_id = $2", [listId, userId]);
+  if (owned.rowCount !== 1) return undefined;
   const result = await pool.query<Task>(
     `SELECT ${taskFields}
          FROM tasks
-         WHERE list_id = $1
+         WHERE list_id = $1 AND EXISTS (SELECT 1 FROM task_lists WHERE id = $1 AND user_id = $2)
          ORDER BY id`,
-    [listId],
+    [listId, userId],
   );
 
   return result.rows;
 }
 
 export async function createTask(
+  userId: number,
   listId: number,
   title: string,
   description: string | null,
-): Promise<Task> {
+): Promise<Task | undefined> {
   const result = await pool.query<Task>(
     `INSERT INTO tasks (list_id, title, description)
-     VALUES ($1, $2, $3)
+     SELECT id, $2, $3 FROM task_lists WHERE id = $1 AND user_id = $4 AND archived_at IS NULL
      RETURNING ${taskFields}`,
-    [listId, title, description],
+    [listId, title, description, userId],
   );
 
   return result.rows[0];
 }
 
 export async function updateTask(
+  userId: number,
   taskId: number,
   title: string | null,
   completed: boolean | null,
@@ -55,6 +59,7 @@ export async function updateTask(
            END,
            updated_at = NOW()
        WHERE id = $3
+         AND EXISTS (SELECT 1 FROM task_lists WHERE id = tasks.list_id AND user_id = $11)
          AND ($8::integer IS NULL OR EXISTS (
            SELECT 1
            FROM task_lists AS source
@@ -65,7 +70,7 @@ export async function updateTask(
       [
         title, completed, taskId, dueAt ?? null, dueAt !== undefined,
         description ?? null, description !== undefined, destinationListId,
-        recurrence ?? null, recurrence !== undefined,
+        recurrence ?? null, recurrence !== undefined, userId,
       ],
   );
   return result.rows[0];
@@ -73,13 +78,14 @@ export async function updateTask(
 
 type OccurrenceAction = "complete" | "reopen" | "skip" | "end";
 
-export async function updateTaskOccurrence(taskId: number, date: string, action: OccurrenceAction) {
+export async function updateTaskOccurrence(userId: number, taskId: number, date: string, action: OccurrenceAction) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const { rows: [task] } = await client.query<Task>(
-      `SELECT ${taskFields} FROM tasks WHERE id = $1 FOR UPDATE`,
-      [taskId],
+      `SELECT ${taskFields} FROM tasks WHERE id = $1
+       AND EXISTS (SELECT 1 FROM task_lists WHERE id = tasks.list_id AND user_id = $2) FOR UPDATE`,
+      [taskId, userId],
     );
 
     if (!task) {
@@ -133,11 +139,11 @@ export async function updateTaskOccurrence(taskId: number, date: string, action:
   }
 }
 
-export async function deleteTask(taskId: number): Promise<boolean> {
+export async function deleteTask(userId: number, taskId: number): Promise<boolean> {
   const result = await pool.query(
     `DELETE FROM tasks
-     WHERE id = $1`,
-    [taskId],
+     WHERE id = $1 AND EXISTS (SELECT 1 FROM task_lists WHERE id = tasks.list_id AND user_id = $2)`,
+    [taskId, userId],
   );
 
   return result.rowCount === 1;

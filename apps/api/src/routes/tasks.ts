@@ -12,7 +12,7 @@ export const tasksRouter = Router();
 tasksRouter.get("/", async (req, res) => {
   const listId = Number(req.query.listId);
 
-  if (!Number.isSafeInteger(listId) || listId <= 0) {
+  if (!Number.isInteger(listId) || listId <= 0 || listId > 2_147_483_647) {
     res.status(400).json({
       message: "A valid listId is required",
     });
@@ -20,7 +20,11 @@ tasksRouter.get("/", async (req, res) => {
   }
 
   try {
-    const tasks = await getTasksByListId(listId);
+    const tasks = await getTasksByListId(res.locals.userId, listId);
+    if (!tasks) {
+      res.status(404).json({ message: "Task list not found" });
+      return;
+    }
 
     res.json(tasks);
   } catch (error) {
@@ -36,7 +40,7 @@ tasksRouter.post("/", async (req, res) => {
   const { listId, title, description } = req.body ?? {};
 
   // 1. Validate input
-  if (!Number.isSafeInteger(listId) || listId <= 0) {
+  if (!Number.isInteger(listId) || listId <= 0 || listId > 2_147_483_647) {
     res.status(400).json({
       message: "A valid listId is required",
     });
@@ -66,7 +70,11 @@ tasksRouter.post("/", async (req, res) => {
   }
 
   try {
-    const task = await createTask(listId, title.trim(), description ?? null);
+    const task = await createTask(res.locals.userId, listId, title.trim(), description ?? null);
+    if (!task) {
+      res.status(404).json({ message: "Task list not found" });
+      return;
+    }
 
     res.status(201).json(task);
   } catch (error) {
@@ -92,7 +100,7 @@ tasksRouter.patch("/:id", async (req, res) => {
   const { completed, title, dueAt, description, listId, recurrence } = req.body ?? {};
   const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
-  if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+  if (!Number.isInteger(taskId) || taskId <= 0 || taskId > 2_147_483_647) {
     res.status(400).json({
       message: "A valid task ID is required",
     });
@@ -151,7 +159,7 @@ tasksRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes, listId ?? null, recurrence);
+    const task = await updateTask(res.locals.userId, taskId, trimmedTitle, completed ?? null, dueDate, notes, listId ?? null, recurrence);
 
     if (!task) {
       res.status(404).json({
@@ -209,7 +217,7 @@ async function handleOccurrence(req: Request, res: Response) {
     ? completed ? "complete" : "reopen"
     : scope === "future" ? "end" : "skip";
   try {
-    const task = await updateTaskOccurrence(taskId, date, action);
+    const task = await updateTaskOccurrence(res.locals.userId, taskId, date, action);
     if (!task) {
       res.status(404).json({ message: "Occurrence not found" });
       return;
@@ -224,7 +232,7 @@ async function handleOccurrence(req: Request, res: Response) {
 tasksRouter.delete("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
 
-  if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+  if (!Number.isInteger(taskId) || taskId <= 0 || taskId > 2_147_483_647) {
     res.status(400).json({
       message: "A valid task ID is required",
     });
@@ -232,7 +240,7 @@ tasksRouter.delete("/:id", async (req, res) => {
   }
 
   try {
-    const deleted = await deleteTask(taskId);
+    const deleted = await deleteTask(res.locals.userId, taskId);
 
     if (!deleted) {
       res.status(404).json({

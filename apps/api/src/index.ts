@@ -2,15 +2,15 @@ import express from "express";
 import { pool } from "./db.js";
 import { tasksRouter } from "./routes/tasks.js";
 import { taskListsRouter } from "./routes/taskLists.js";
-import { usersRouter } from "./routes/users.js";
+import { authRouter, requireSignIn, requireSameSiteWrite } from "./routes/auth.js";
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT ?? 3000);
 
-app.use(express.json());
-app.use("/api/tasks", tasksRouter);
-app.use("/api/task-lists", taskListsRouter);
-app.use("/api/users", usersRouter);
+app.use("/api", requireSameSiteWrite, express.json({ limit: "32kb" }));
+app.use("/api/auth", authRouter);
+app.use("/api/tasks", requireSignIn, tasksRouter);
+app.use("/api/task-lists", requireSignIn, taskListsRouter);
 
 app.get("/api/health", (req, res) => {
   res.json({
@@ -37,6 +37,19 @@ app.get("/api/db-health", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.use(((error, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  if (error.status === 400 || error.status === 413) {
+    res.status(error.status).json({ message: "Invalid request body." });
+    return;
+  }
+  console.error("Planner API request failed:", error.code ?? error.name);
+  res.status(500).json({ message: "Unable to complete the request." });
+}) satisfies express.ErrorRequestHandler);
+
+app.listen(PORT, process.env.PLANNER_HOST ?? "127.0.0.1", () => {
   console.log(`Server running on port ${PORT}`);
 });

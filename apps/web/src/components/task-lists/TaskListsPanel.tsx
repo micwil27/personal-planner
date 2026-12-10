@@ -11,8 +11,6 @@ interface TaskList {
   updatedAt: string;
 }
 
-const currentUserId = 1;
-
 interface TaskListsPanelProps {
   isCalendarOpen: boolean;
   selectedListId: number | null;
@@ -61,7 +59,7 @@ export default function TaskListsPanel({
   }
 
   function fetchTaskLists() {
-    return fetch(`/api/task-lists/user/${currentUserId}`)
+    return fetch("/api/task-lists")
       .then((response) => {
         if (!response.ok) {
           throw new Error("Failed to fetch task lists");
@@ -96,7 +94,7 @@ export default function TaskListsPanel({
       const response = await fetch("/api/task-lists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUserId, name }),
+        body: JSON.stringify({ name }),
       });
 
       if (response.status === 409) {

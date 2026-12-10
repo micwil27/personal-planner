@@ -35,6 +35,15 @@
   font-weight: 700;
 }
 
+.planner-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .planner h1, .planner h2 {
   font-family: Georgia, "Times New Roman", serif;
   line-height: 1.12;

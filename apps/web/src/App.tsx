@@ -1,11 +1,16 @@
 import { useState } from "react";
+import AuthGate, { type Account } from "./components/auth/AuthGate";
 import CalendarPanel from "./components/calendar/CalendarPanel";
 import TaskListsPanel from "./components/task-lists/TaskListsPanel";
 import UpNextPanel from "./components/tasks/UpNextPanel";
 import TasksPanel from "./components/tasks/TasksPanel";
 import "./App.css";
 
-function App() {
+function Planner({ account, signOut, isSigningOut }: {
+  account: Account;
+  signOut: () => void;
+  isSigningOut: boolean;
+}) {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [selectedView, setSelectedView] = useState<number | "up-next" | null>(null);
   const isUpNextSelected = selectedView === "up-next";
@@ -57,6 +62,12 @@ function App() {
             Calendar
           </button>
         </nav>
+        <div className="planner-account">
+          <span>{account.displayName}</span>
+          <button type="button" disabled={isSigningOut} onClick={signOut}>
+            {isSigningOut ? "Signing out..." : "Sign out"}
+          </button>
+        </div>
       </header>
 
       <TaskListsPanel
@@ -95,4 +106,12 @@ function App() {
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <AuthGate>
+      {(account, signOut, isSigningOut) => (
+        <Planner key={account.id} account={account} signOut={signOut} isSigningOut={isSigningOut} />
+      )}
+    </AuthGate>
+  );
+}
