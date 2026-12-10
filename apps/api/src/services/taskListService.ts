@@ -5,7 +5,7 @@ export async function getTaskListsByUserId(
   userId: number,
 ): Promise<TaskList[]> {
   const result = await pool.query<TaskList>(
-    `SELECT id, user_id AS "userId", name, created_at AS "createdAt", updated_at AS "updatedAt"
+    `SELECT id, user_id AS "userId", name, archived_at AS "archivedAt", created_at AS "createdAt", updated_at AS "updatedAt"
      FROM task_lists
      WHERE user_id = $1
      ORDER BY id`,
@@ -22,7 +22,7 @@ export async function createTaskList(
   const result = await pool.query<TaskList>(
     `INSERT INTO task_lists (user_id, name)
      VALUES ($1, $2)
-     RETURNING id, user_id AS "userId", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
+     RETURNING id, user_id AS "userId", name, archived_at AS "archivedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
     [userId, name],
   );
 
@@ -31,15 +31,21 @@ export async function createTaskList(
 
 export async function updateTaskList(
   id: number,
-  name: string,
+  name: string | null,
+  archived?: boolean,
 ): Promise<TaskList | undefined> {
   const result = await pool.query<TaskList>(
     `UPDATE task_lists
-         SET name = $1,
+         SET name = COALESCE($1, name),
+             archived_at = CASE
+               WHEN $3::boolean IS TRUE THEN COALESCE(archived_at, NOW())
+               WHEN $3::boolean IS FALSE THEN NULL
+               ELSE archived_at
+             END,
              updated_at = NOW()
          WHERE id = $2
-         RETURNING id, user_id AS "userId", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-    [name, id],
+         RETURNING id, user_id AS "userId", name, archived_at AS "archivedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+    [name, id, archived ?? null],
   );
 
   return result.rows[0];

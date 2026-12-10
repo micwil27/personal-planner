@@ -78,7 +78,7 @@ taskListsRouter.post("/", async (req, res) => {
 
 taskListsRouter.patch("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const { name } = req.body ?? {};
+  const { name, archived } = req.body ?? {};
 
   if (!Number.isSafeInteger(id) || id <= 0) {
     res.status(400).json({
@@ -87,10 +87,19 @@ taskListsRouter.patch("/:id", async (req, res) => {
     return;
   }
 
+  if (name === undefined && archived === undefined) {
+    res.status(400).json({ message: "A name or archive status is required" });
+    return;
+  }
+
+  if (archived !== undefined && typeof archived !== "boolean") {
+    res.status(400).json({ message: "Archive status must be a boolean" });
+    return;
+  }
+
   if (
-    typeof name !== "string" ||
-    name.trim() === "" ||
-    name.trim().length > 100
+    name !== undefined &&
+    (typeof name !== "string" || name.trim() === "" || name.trim().length > 100)
   ) {
     res.status(400).json({
       message: "A valid name is required",
@@ -99,7 +108,7 @@ taskListsRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const taskList = await updateTaskList(id, name.trim());
+    const taskList = await updateTaskList(id, name === undefined ? null : name.trim(), archived);
 
     if (!taskList) {
       res.status(404).json({

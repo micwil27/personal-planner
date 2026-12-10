@@ -59,7 +59,7 @@ export async function updateTask(
            SELECT 1
            FROM task_lists AS source
            JOIN task_lists AS destination ON destination.user_id = source.user_id
-           WHERE source.id = tasks.list_id AND destination.id = $8::integer
+           WHERE source.id = tasks.list_id AND destination.id = $8::integer AND destination.archived_at IS NULL
          ))
        RETURNING ${taskFields}`,
       [

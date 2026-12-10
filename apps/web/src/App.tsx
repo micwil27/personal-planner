@@ -5,8 +5,9 @@ import TasksPanel from "./components/tasks/TasksPanel";
 import "./App.css";
 
 function App() {
-  const [isUpNextSelected, setIsUpNextSelected] = useState(false);
-  const [selectedListId, setSelectedListId] = useState<number | null>(null);
+  const [selectedView, setSelectedView] = useState<number | "up-next" | null>(null);
+  const isUpNextSelected = selectedView === "up-next";
+  const selectedListId = typeof selectedView === "number" ? selectedView : null;
   const [pendingTaskUpdates, setPendingTaskUpdates] = useState(0);
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [isCreatingList, setIsCreatingList] = useState(false);
@@ -23,7 +24,11 @@ function App() {
   }
 
   function handleListDeleted(listId: number) {
-    setSelectedListId((currentId) => (currentId === listId ? null : currentId));
+    setSelectedView((current) => current === listId ? null : current);
+  }
+
+  function handleListArchived(listId: number) {
+    setSelectedView((current) => current === listId ? "up-next" : current);
   }
 
   const isSelectedListDeleting =
@@ -40,15 +45,10 @@ function App() {
         isAddingTask={isAddingTask}
         isTaskUpdatePending={pendingTaskUpdates > 0}
         isUpNextSelected={isUpNextSelected}
-        onSelectUpNext={() => {
-          setSelectedListId(null);
-          setIsUpNextSelected(true);
-        }}
+        onSelectUpNext={() => setSelectedView("up-next")}
         isCreatingList={isCreatingList}
-        onSelect={(listId) => {
-          setSelectedListId(listId);
-          setIsUpNextSelected(false);
-        }}
+        onSelect={setSelectedView}
+        onListArchived={handleListArchived}
         onCreatingListChange={setIsCreatingList}
         onDeletingListChange={handleDeletingListChange}
         onListDeleted={handleListDeleted}

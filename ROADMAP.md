@@ -30,13 +30,11 @@
 
 - Repeat dated tasks daily or weekly using one saved schedule. Show future dates in Up Next, keep completed occurrences, and let users skip just one date or end the series from that date forward.
 
+- Archive and restore task lists with their tasks and schedules intact. Archived lists are hidden from the active picker and Up Next. A single list options button groups Rename, Archive, and Delete.
+
 ## Next
 
-1. **Archive task lists.** Hide inactive lists from the main picker and provide a way to restore them with their tasks. Practice a reversible change to list state.
-
-## Later
-
-2. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
+1. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
 
 ## Learning backlog
 

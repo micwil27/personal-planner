@@ -6,6 +6,7 @@ interface TaskList {
   id: number;
   userId: number;
   name: string;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +24,7 @@ interface TaskListsPanelProps {
   onCreatingListChange: (isCreating: boolean) => void;
   onDeletingListChange: (listId: number, isDeleting: boolean) => void;
   onListDeleted: (listId: number) => void;
+  onListArchived: (listId: number) => void;
   children: (taskLists: TaskList[]) => ReactNode;
 }
 
@@ -37,6 +39,7 @@ export default function TaskListsPanel({
   onCreatingListChange,
   onDeletingListChange,
   onListDeleted,
+  onListArchived,
   children,
 }: TaskListsPanelProps) {
   const [taskLists, setTaskLists] = useState<TaskList[]>([]);
@@ -45,6 +48,9 @@ export default function TaskListsPanel({
   const [isCreateListFormOpen, setIsCreateListFormOpen] = useState(false);
   const [newListName, setNewListName] = useState("");
   const [createListError, setCreateListError] = useState<string | null>(null);
+
+  const [restoringIds, setRestoringIds] = useState<number[]>([]);
+  const [restoreErrors, setRestoreErrors] = useState<Record<number, string | undefined>>({});
 
   function closeCreateListForm() {
     setIsCreateListFormOpen(false);
@@ -161,11 +167,55 @@ export default function TaskListsPanel({
     }
   }
 
+  async function saveArchiveStatus(listId: number, archived: boolean) {
+    const response = await fetch(`/api/task-lists/${listId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archived }),
+    });
+    if (!response.ok) throw new Error("Failed to change list archive status");
+
+    const updatedList: TaskList = await response.json();
+    setTaskLists((lists) => lists.map((list) => list.id === listId ? updatedList : list));
+  }
+
+  async function archiveTaskList(listId: number) {
+    onDeletingListChange(listId, true);
+    try {
+      await saveArchiveStatus(listId, true);
+      onListArchived(listId);
+      return null;
+    } catch (error) {
+      console.error("Failed to archive task list:", error);
+      return "Unable to archive the list. Please try again.";
+    } finally {
+      onDeletingListChange(listId, false);
+    }
+  }
+
+  async function restoreTaskList(listId: number) {
+    setRestoringIds((ids) => [...ids, listId]);
+    setRestoreErrors((errors) => ({ ...errors, [listId]: undefined }));
+    try {
+      await saveArchiveStatus(listId, false);
+    } catch (error) {
+      console.error("Failed to restore task list:", error);
+      setRestoreErrors((errors) => ({
+        ...errors,
+        [listId]: "Unable to restore the list. Please try again.",
+      }));
+    } finally {
+      setRestoringIds((ids) => ids.filter((id) => id !== listId));
+    }
+  }
+
   useEffect(() => {
     fetchTaskLists();
   }, []);
 
-  const selectedListName = taskLists.find((list) => list.id === selectedListId)?.name;
+  const activeLists = taskLists.filter((list) => !list.archivedAt);
+  const archivedLists = taskLists.filter((list) => Boolean(list.archivedAt));
+  const selectedListName = activeLists.find((list) => list.id === selectedListId)?.name;
 
   return (
     <div className="planner-layout">
@@ -228,11 +278,11 @@ export default function TaskListsPanel({
             <p role="alert">{error}</p>
             <button onClick={handleRetryTaskLists}>Retry</button>
           </div>
-        ) : taskLists.length === 0 ? (
-          <p className="panel-message">You don't have any task lists yet.</p>
+        ) : activeLists.length === 0 ? (
+          <p className="panel-message">You don't have any active task lists.</p>
         ) : (
           <ul className="list-picker">
-            {taskLists.map((taskList) => (
+            {activeLists.map((taskList) => (
               <TaskListItem
                 key={taskList.id}
                 name={taskList.name}
@@ -242,15 +292,37 @@ export default function TaskListsPanel({
                 onRename={(name) => handleRenameTaskList(taskList.id, name)}
                 isDeletionDisabled={isTaskUpdatePending || (isAddingTask && selectedListId === taskList.id)}
                 onDelete={() => handleDeleteTaskList(taskList.id)}
+                onArchive={() => archiveTaskList(taskList.id)}
               />
             ))}
           </ul>
         )}
+        {!isLoading && !error && archivedLists.length > 0 && (
+          <details className="archived-lists">
+            <summary>Archived lists ({archivedLists.length})</summary>
+            <ul className="list-picker">
+              {archivedLists.map((list) => (
+                <li className="archived-list-row" key={list.id}>
+                  <span>{list.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Restore ${list.name}`}
+                    disabled={restoringIds.includes(list.id)}
+                    onClick={() => void restoreTaskList(list.id)}
+                  >
+                    {restoringIds.includes(list.id) ? "Restoring..." : "Restore"}
+                  </button>
+                  {restoreErrors[list.id] && <p role="alert">{restoreErrors[list.id]}</p>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
-      {!isLoading && !error && (taskLists.length > 0 || isUpNextSelected) && (
+      {!isLoading && !error && (activeLists.length > 0 || isUpNextSelected) && (
         <section className="planner-panel tasks-panel" aria-labelledby="tasks-heading">
           <h2 id="tasks-heading">{isUpNextSelected ? "Up Next" : selectedListName ?? "Tasks"}</h2>
-          {children(taskLists)}
+          {children(activeLists)}
         </section>
       )}
     </div>

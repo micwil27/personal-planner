@@ -1,5 +1,5 @@
 import ActionIcon from "../ActionIcon";
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 interface TaskListItemProps {
   name: string;
@@ -9,6 +9,7 @@ interface TaskListItemProps {
   onRename: (name: string) => Promise<string | null>;
   isDeletionDisabled: boolean;
   onDelete: () => Promise<string | null>;
+  onArchive: () => Promise<string | null>;
 }
 
 export default function TaskListItem({
@@ -19,7 +20,12 @@ export default function TaskListItem({
   onRename,
   isDeletionDisabled,
   onDelete,
+  onArchive,
 }: TaskListItemProps) {
+  const optionsId = useId();
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const listButton = useRef<HTMLButtonElement>(null);
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [draftName, setDraftName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -28,9 +34,23 @@ export default function TaskListItem({
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
+  async function handleArchive() {
+    setArchiveError(null);
+    setIsArchiving(true);
+    try {
+      setArchiveError(await onArchive());
+    } finally {
+      setIsArchiving(false);
+    }
+  }
+
   function closeRenameForm() {
     setDraftName(null);
     setRenameError(null);
+    listButton.current?.focus();
   }
 
   async function handleRename(event: FormEvent<HTMLFormElement>) {
@@ -68,35 +88,64 @@ export default function TaskListItem({
     <li className="list-picker-row">
       <div className={isSelected ? "list-row-controls is-selected" : "list-row-controls"}>
         <button
+          ref={listButton}
           className="list-select"
           type="button"
           aria-pressed={isSelected}
-          disabled={isSelectionDisabled}
+          disabled={isSelectionDisabled || isArchiving}
           onClick={onSelect}
         >
           {name}
         </button>
         {!isConfirmingDelete && draftName === null && (
-          <div className="list-actions">
+          <div
+            className="list-options"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setIsOptionsOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && isOptionsOpen) {
+                event.preventDefault();
+                setIsOptionsOpen(false);
+                optionsButton.current?.focus();
+              }
+            }}
+          >
             <button
+              ref={optionsButton}
               type="button"
               className="icon-button"
-              aria-label={`Rename ${name}`}
-              title="Rename list"
-              onClick={() => setDraftName(name)}
+              aria-label={isArchiving ? `Archiving ${name}` : `Options for ${name}`}
+              aria-expanded={isOptionsOpen}
+              aria-controls={isOptionsOpen ? optionsId : undefined}
+              title="List options"
+              disabled={isArchiving}
+              onClick={() => setIsOptionsOpen((open) => !open)}
             >
-              <ActionIcon name="edit" />
+              <ActionIcon name="more" />
             </button>
-            <button
-              type="button"
-              className="danger-button icon-button"
-              aria-label={`Delete list ${name}`}
-              title="Delete list"
-              disabled={isDeletionDisabled}
-              onClick={() => setIsConfirmingDelete(true)}
-            >
-              <ActionIcon name="delete" />
-            </button>
+            {isOptionsOpen && (
+              <div className="list-options-actions" id={optionsId}>
+                <button type="button" onClick={() => {
+                  setIsOptionsOpen(false);
+                  setDraftName(name);
+                }}>
+                  Rename
+                </button>
+                <button type="button" disabled={isDeletionDisabled} onClick={() => {
+                  setIsOptionsOpen(false);
+                  void handleArchive();
+                }}>
+                  Archive
+                </button>
+                <button type="button" className="danger-button" disabled={isDeletionDisabled} onClick={() => {
+                  setIsOptionsOpen(false);
+                  setIsConfirmingDelete(true);
+                }}>
+                  Delete
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -114,9 +163,11 @@ export default function TaskListItem({
           <button
             type="button"
             disabled={isDeleting}
+            autoFocus
             onClick={() => {
               setIsConfirmingDelete(false);
               setDeleteError(null);
+              listButton.current?.focus();
             }}
           >
             Cancel
@@ -130,6 +181,7 @@ export default function TaskListItem({
             <input
               value={draftName}
               onChange={(event) => setDraftName(event.target.value)}
+              autoFocus
               maxLength={100}
               required
               disabled={isSaving}
@@ -144,6 +196,7 @@ export default function TaskListItem({
           {renameError && <p role="alert">{renameError}</p>}
         </form>
       ) : null}
+      {archiveError && <p role="alert">{archiveError}</p>}
     </li>
   );
 }

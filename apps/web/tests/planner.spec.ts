@@ -292,3 +292,85 @@ test("shows future repeats before completion and lets users skip or end the seri
     "DELETE 2027-01-14 future",
   ]);
 });
+
+
+test("archives the selected list, hides its schedule from Up Next, and restores it", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 12));
+  let home = { ...lists[0], archivedAt: null as string | null };
+  const task = {
+    ...tidyTask,
+    description: "Keep these notes",
+    dueAt: "2026-12-09T00:00:00.000Z",
+    recurrence: "weekly",
+    occurrences: { "2026-12-16": { status: "skipped" } },
+  };
+  await page.route("**/api/task-lists/user/1", (route) =>
+    route.fulfill({ json: [home, { ...lists[1], archivedAt: null }] }),
+  );
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [task] }));
+  await page.route("**/api/tasks?listId=2", (route) => route.fulfill({ json: [] }));
+  let failRestore = true;
+  const changes: boolean[] = [];
+  await page.route("**/api/task-lists/1", (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    const { archived } = route.request().postDataJSON();
+    changes.push(archived);
+    if (!archived && failRestore) {
+      return route.fulfill({ status: 503, json: { message: "Try again" } });
+    }
+    home = { ...home, archivedAt: archived ? "2026-12-09T12:00:00.000Z" : null };
+    return route.fulfill({ json: home });
+  });
+
+  await page.goto("/");
+  const homeButton = page.getByRole("button", { name: "Home", exact: true });
+  const upNext = page.getByRole("button", { name: "Up Next", exact: true });
+  await homeButton.click();
+  await expect(page.getByText(task.title, { exact: true })).toBeVisible();
+  const options = page.getByRole("button", { name: "Options for Home", exact: true });
+  await options.focus();
+  await page.keyboard.press("Enter");
+  await expect(options).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Rename", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
+  await expect(options).toHaveAttribute("aria-expanded", "false");
+
+  await options.click();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.getByLabel("List name", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await options.click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText('Delete "Home" and all of its tasks?')).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await options.click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+
+  await expect(upNext).toHaveAttribute("aria-pressed", "true");
+  await expect(homeButton).toHaveCount(0);
+  await expect(page.getByText("No incomplete tasks have due dates.")).toBeVisible();
+
+  await page.reload();
+  await expect(homeButton).toHaveCount(0);
+  await page.getByText("Archived lists (1)", { exact: true }).click();
+  const restore = page.getByRole("button", { name: "Restore Home", exact: true });
+  await restore.click();
+  await expect(page.getByRole("alert")).toHaveText("Unable to restore the list. Please try again.");
+  await expect(homeButton).toHaveCount(0);
+  failRestore = false;
+  await restore.click();
+  await expect(homeButton).toBeVisible();
+  await expect(page.getByText("Archived lists (1)", { exact: true })).toHaveCount(0);
+
+  await upNext.click();
+  await expect(page.locator('time[datetime="2026-12-09"]')).toBeVisible();
+  await expect(page.locator('time[datetime="2026-12-16"]')).toHaveCount(0);
+  await expect(page.locator('time[datetime="2026-12-23"]')).toBeVisible();
+  await homeButton.click();
+  await expect(page.getByText(task.description, { exact: true })).toBeVisible();
+  expect(changes).toEqual([true, false, false]);
+});
