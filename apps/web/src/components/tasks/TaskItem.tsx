@@ -2,11 +2,18 @@ import ActionIcon from "../ActionIcon";
 import { formatTaskDate } from "./taskDates";
 import { useState, type FormEvent } from "react";
 
+type TaskRecurrence = "daily" | "weekly";
+
 interface TaskItemProps {
   title: string;
   completed: boolean;
   onToggle: () => Promise<void>;
   dueDate: string;
+  recurrence: TaskRecurrence | null;
+  isOccurrence: boolean;
+  scheduleDueDate?: string;
+  canEndSeries: boolean;
+  canEdit: boolean;
   isOverdue: boolean;
   description: string | null;
   listId: number;
@@ -14,10 +21,11 @@ interface TaskItemProps {
   onSave: (changes: {
     title: string;
     dueAt?: string | null;
+    recurrence?: TaskRecurrence | null;
     description?: string | null;
     listId?: number;
   }) => Promise<void>;
-  onDelete: () => Promise<void>;
+  onDelete: (scope?: "one" | "future") => Promise<void>;
 }
 
 export default function TaskItem({
@@ -25,6 +33,11 @@ export default function TaskItem({
   completed,
   onToggle,
   dueDate,
+  recurrence,
+  isOccurrence,
+  scheduleDueDate,
+  canEndSeries,
+  canEdit,
   isOverdue,
   description,
   listId,
@@ -37,9 +50,11 @@ export default function TaskItem({
   >(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const [draftDueDate, setDraftDueDate] = useState("");
+  const [draftRecurrence, setDraftRecurrence] = useState<TaskRecurrence | "">("");
   const [draftListId, setDraftListId] = useState(listId);
   const [draftNotes, setDraftNotes] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function handleChange() {
@@ -51,11 +66,12 @@ export default function TaskItem({
     }
   }
 
-  async function handleDelete() {
+  async function handleDelete(scope?: "one" | "future") {
     setDeleteError(null);
     setPendingAction("delete");
     try {
-      await onDelete();
+      await onDelete(scope);
+      setConfirmDelete(false);
     } catch (error) {
       console.error("Failed to delete task:", error);
       setDeleteError("Unable to delete task. Please try again.");
@@ -64,10 +80,12 @@ export default function TaskItem({
     }
   }
 
+  const recurrenceNeedsDate = draftRecurrence !== "" && draftDueDate === "";
+
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextTitle = draftTitle?.trim();
-    if (!nextTitle || nextTitle.length > 255 || pendingAction !== null) {
+    if (!nextTitle || nextTitle.length > 255 || recurrenceNeedsDate || pendingAction !== null) {
       return;
     }
 
@@ -78,7 +96,8 @@ export default function TaskItem({
       await onSave({
         title: nextTitle,
         listId: draftListId === listId ? undefined : draftListId,
-        dueAt: draftDueDate === dueDate ? undefined : draftDueDate || null,
+        dueAt: draftDueDate === (scheduleDueDate ?? dueDate) ? undefined : draftDueDate || null,
+        recurrence: draftRecurrence === (recurrence ?? "") ? undefined : draftRecurrence || null,
         description: draftNotes === (description ?? "") ? undefined : notes || null,
       });
       setDraftTitle(null);
@@ -110,12 +129,14 @@ export default function TaskItem({
               <time dateTime={dueDate}>
                 {formatTaskDate(dueDate)}
               </time>
+              {recurrence && (recurrence === "daily" ? " ? Repeats daily" : " ? Repeats weekly")}
             </span>
           )}
         </span>
       </label>
       {isEditing ? (
         <form className="planner-form" onSubmit={handleSave}>
+          {isOccurrence && <p>Changes apply to the repeating schedule.</p>}
           <label>
             Task title
             <input
@@ -150,6 +171,22 @@ export default function TaskItem({
               ))}
             </select>
           </label>
+          <label>
+            Repeat
+            <select
+              value={draftRecurrence}
+              onChange={(event) => {
+                const repeat = event.target.value;
+                setDraftRecurrence(repeat === "daily" || repeat === "weekly" ? repeat : "");
+              }}
+              disabled={pendingAction === "save"}
+            >
+              <option value="">Does not repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </label>
+          {recurrenceNeedsDate && <p>Repeating tasks need a due date.</p>}
           <label className="task-notes-field">
             Notes
             <textarea
@@ -161,7 +198,7 @@ export default function TaskItem({
           </label>
           <button
             type="submit"
-            disabled={pendingAction === "save" || draftTitle.trim() === ""}
+            disabled={pendingAction === "save" || draftTitle.trim() === "" || recurrenceNeedsDate}
           >
             {pendingAction === "save" ? "Saving..." : "Save"}
           </button>
@@ -177,7 +214,7 @@ export default function TaskItem({
           </button>
           {saveError && <p role="alert">{saveError}</p>}
         </form>
-      ) : (
+      ) : canEdit && !confirmDelete ? (
         <button
           type="button"
           className="task-edit icon-button"
@@ -186,24 +223,47 @@ export default function TaskItem({
           disabled={pendingAction !== null}
           onClick={() => {
             setDraftTitle(title);
-            setDraftDueDate(dueDate);
+            setDraftDueDate(scheduleDueDate ?? dueDate);
+            setDraftRecurrence(recurrence ?? "");
             setDraftNotes(description ?? "");
             setDraftListId(listId);
           }}
         >
           <ActionIcon name="edit" />
         </button>
-      )}
+      ) : null}
       <button
         className="danger-button task-delete icon-button"
         type="button"
         aria-label={pendingAction === "delete" ? `Deleting ${title}` : `Delete ${title}`}
         title={pendingAction === "delete" ? "Deleting task" : "Delete task"}
-        disabled={pendingAction !== null || isEditing}
-        onClick={handleDelete}
+        disabled={pendingAction !== null || isEditing || confirmDelete}
+        onClick={() => {
+          if (isOccurrence) setConfirmDelete(true);
+          else void handleDelete();
+        }}
       >
         <ActionIcon name="delete" />
       </button>
+      {confirmDelete && (
+        <div className="planner-form">
+          <p>Delete this occurrence of {title}?</p>
+          <button type="button" disabled={pendingAction !== null} onClick={() => void handleDelete("one")}>
+            This occurrence only
+          </button>
+          {canEndSeries && (
+            <button type="button" disabled={pendingAction !== null} onClick={() => void handleDelete("future")}>
+              This and future occurrences
+            </button>
+          )}
+          <button type="button" disabled={pendingAction !== null} onClick={() => {
+            setConfirmDelete(false);
+            setDeleteError(null);
+          }}>
+            Cancel
+          </button>
+        </div>
+      )}
       {deleteError && <p role="alert">{deleteError}</p>}
     </li>
   );

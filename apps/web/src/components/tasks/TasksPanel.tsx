@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import TaskItem from "./TaskItem";
+import { taskKey, tasksForView, type RecurringTask, type TaskInView } from "./taskOccurrences";
 import { localDateKey } from "./taskDates";
 import "./TasksPanel.css";
 
-interface Task {
+interface Task extends RecurringTask {
   id: number;
   listId: number;
   title: string;
   description: string | null;
   completed: boolean;
   dueAt: string | null;
+  recurrence: "daily" | "weekly" | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,7 +91,7 @@ export default function TasksPanel({
 
   async function saveTaskUpdate(
     taskId: number,
-    changes: Partial<Pick<Task, "title" | "completed" | "dueAt" | "description" | "listId">>,
+    changes: Partial<Pick<Task, "title" | "completed" | "dueAt" | "description" | "listId" | "recurrence">>,
   ) {
     const response = await fetch(`/api/tasks/${taskId}`, {
       method: "PATCH",
@@ -109,9 +111,24 @@ export default function TasksPanel({
     );
   }
 
-  async function handleToggleTask(task: Task) {
+  async function updateOccurrence(task: TaskInView<Task>, scope?: "one" | "future") {
+    const url = `/api/tasks/${task.id}/occurrences/${task.occurrenceDate}`;
+    const response = scope
+      ? await fetch(`${url}?scope=${scope}`, { method: "DELETE" })
+      : await fetch(url, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ completed: !task.completed }),
+        });
+    if (!response.ok) throw new Error("Failed to update occurrence");
+    const updated: Task = await response.json();
+    setTasks((current) => current.map((entry) => entry.id === updated.id ? updated : entry));
+  }
+
+  async function handleToggleTask(task: TaskInView<Task>) {
     try {
-      await saveTaskUpdate(task.id, { completed: !task.completed });
+      if (task.occurrenceDate) await updateOccurrence(task);
+      else await saveTaskUpdate(task.id, { completed: !task.completed });
     } catch (error) {
       console.error("Failed to update task:", error);
     }
@@ -180,7 +197,8 @@ export default function TasksPanel({
     !task.completed && task.dueAt !== null && task.dueAt.slice(0, 10) < today;
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleTasks = tasks.filter((task) => {
+  const listedTasks = tasks.flatMap((task) => tasksForView(task, today, "list"));
+  const visibleTasks = listedTasks.filter((task) => {
     if (!task.title.toLowerCase().includes(normalizedQuery)) return false;
     if (completionFilter === "All") return true;
     if (completionFilter === "Overdue") return isOverdue(task);
@@ -271,7 +289,7 @@ export default function TasksPanel({
           <p role="alert">{loadError}</p>
           <button type="button" onClick={retryLoadingTasks}>Retry</button>
         </div>
-      ) : tasks.length === 0 ? (
+      ) : listedTasks.length === 0 ? (
         <p className="panel-message">This list doesn't have any tasks yet.</p>
       ) : visibleTasks.length === 0 ? (
         <p className="panel-message" role="status">
@@ -283,10 +301,15 @@ export default function TasksPanel({
         <ul className="task-rows">
           {displayedTasks.map((task) => (
             <TaskItem
-              key={task.id}
+              key={taskKey(task)}
               title={task.title}
               completed={task.completed}
               dueDate={task.dueAt?.slice(0, 10) ?? ""}
+              recurrence={task.recurrence}
+              isOccurrence={task.occurrenceDate !== undefined}
+              scheduleDueDate={task.scheduledDueDate}
+              canEndSeries={task.occurrenceDate !== undefined && !task.completed}
+              canEdit={task.occurrenceDate === undefined || !task.completed}
               isOverdue={isOverdue(task)}
               onToggle={() => handleToggleTask(task)}
               description={task.description}
@@ -305,7 +328,9 @@ export default function TasksPanel({
                   if (isMoving) onMovingTaskChange(false);
                 }
               }}
-              onDelete={() => handleDeleteTask(task.id)}
+              onDelete={(scope) => task.occurrenceDate
+                ? updateOccurrence(task, scope ?? "one")
+                : handleDeleteTask(task.id)}
             />
           ))}
         </ul>

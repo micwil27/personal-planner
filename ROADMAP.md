@@ -28,17 +28,19 @@
 
 - View incomplete dated tasks across lists in stacked Overdue, Today, and Upcoming groups. Up Next has a compact sidebar entry, shows each task's original list, and lets users complete tasks in place.
 
+- Repeat dated tasks daily or weekly using one saved schedule. Show future dates in Up Next, keep completed occurrences, and let users skip just one date or end the series from that date forward.
+
 ## Next
 
-1. **Add recurring tasks.** Let users repeat tasks on a schedule. Define when the next occurrence appears and practice testing recurrence at calendar boundaries.
+1. **Archive task lists.** Hide inactive lists from the main picker and provide a way to restore them with their tasks. Practice a reversible change to list state.
 
 ## Later
 
-2. **Archive task lists.** Hide inactive lists from the main picker and provide a way to restore them with their tasks. Practice a reversible change to list state.
-3. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
+2. **Add a calendar view.** Show due dates from active lists on a month calendar. Let users navigate between months and select a day to see its tasks. Practice grouping tasks by calendar date and handling month boundaries.
 
 ## Learning backlog
 
+- **Revisit recurring tasks.** Trace one repeat rule from its database row to the task list and Up Next. Follow a future completion, a single-date skip, and ending a series to see what gets stored and how completed history is preserved.
 - **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
 
 

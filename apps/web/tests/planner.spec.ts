@@ -216,3 +216,79 @@ test("lets Up Next recover from a list load failure", async ({ page }) => {
   await overview.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(overview.getByText("No incomplete tasks have due dates.")).toBeVisible();
 });
+
+
+test("shows future repeats before completion and lets users skip or end the series", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 12));
+  let task = {
+    ...tidyTask,
+    recurrence: null as "weekly" | null,
+    recurrenceEndsOn: null as string | null,
+    occurrences: {} as Record<string, { status: "skipped" | "completed" }>,
+  };
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [task] }));
+  await page.route("**/api/tasks?listId=2", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/tasks/1", (route) => {
+    const submitted = route.request().postDataJSON();
+    expect(submitted).toEqual({ title: tidyTask.title, dueAt: "2026-12-31", recurrence: "weekly" });
+    task = { ...task, ...submitted };
+    return route.fulfill({ json: task });
+  });
+  const updates: string[] = [];
+  await page.route("**/api/tasks/1/occurrences/**", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const date = url.pathname.split("/").at(-1)!;
+    const scope = url.searchParams.get("scope");
+    updates.push(`${request.method()} ${date} ${scope ?? ""}`.trim());
+    if (scope === "future") task = { ...task, recurrenceEndsOn: date };
+    else {
+      const status = request.method() === "PATCH" ? "completed" : "skipped";
+      if (request.method() === "PATCH") expect(request.postDataJSON()).toEqual({ completed: true });
+      task = { ...task, occurrences: { ...task.occurrences, [date]: { status } } };
+    }
+    return route.fulfill({ json: task });
+  });
+
+  await page.goto("/");
+  const home = page.getByRole("button", { name: "Home", exact: true });
+  await home.click();
+  await page.getByRole("button", { name: "Edit Tidy desk", exact: true }).click();
+  await page.getByRole("combobox", { name: /^Repeat\b/ }).selectOption("weekly");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Due date", { exact: true }).fill("2026-12-31");
+  await save.click();
+  await expect(page.getByRole("checkbox")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Up Next", exact: true }).click();
+  const rowFor = (date: string) => page.getByRole("listitem").filter({
+    has: page.locator(`time[datetime="${date}"]`),
+  });
+  const firstDate = rowFor("2026-12-31");
+  const secondDate = rowFor("2027-01-07");
+  await expect(firstDate).toBeVisible();
+  await expect(secondDate).toBeVisible();
+  expect(updates).toHaveLength(0);
+
+  await secondDate.getByRole("button", { name: /^Delete/ }).click();
+  await secondDate.getByRole("button", { name: "This occurrence only", exact: true }).click();
+  await expect(secondDate).toHaveCount(0);
+  await expect(rowFor("2027-01-14")).toBeVisible();
+  await firstDate.getByRole("checkbox").click();
+  await expect(firstDate).toHaveCount(0);
+
+  await rowFor("2027-01-14").getByRole("button", { name: /^Delete/ }).click();
+  await rowFor("2027-01-14").getByRole("button", { name: "This and future occurrences", exact: true }).click();
+  await expect(page.getByText("No incomplete tasks have due dates.")).toBeVisible();
+
+  await home.click();
+  await page.getByRole("button", { name: "Completed", exact: true }).click();
+  await expect(page.locator('time[datetime="2026-12-31"]')).toBeVisible();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  expect(updates).toEqual([
+    "DELETE 2027-01-07 one",
+    "PATCH 2026-12-31",
+    "DELETE 2027-01-14 future",
+  ]);
+});

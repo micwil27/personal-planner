@@ -1,9 +1,10 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import type { DatabaseError } from "pg";
 import {
   getTasksByListId,
   createTask,
   updateTask,
+  updateTaskOccurrence,
   deleteTask,
 } from "../services/taskService.js";
 export const tasksRouter = Router();
@@ -88,7 +89,7 @@ tasksRouter.post("/", async (req, res) => {
 
 tasksRouter.patch("/:id", async (req, res) => {
   const taskId = Number(req.params.id);
-  const { completed, title, dueAt, description, listId } = req.body ?? {};
+  const { completed, title, dueAt, description, listId, recurrence } = req.body ?? {};
   const trimmedTitle = typeof title === "string" ? title.trim() : null;
 
   if (!Number.isSafeInteger(taskId) || taskId <= 0) {
@@ -100,7 +101,8 @@ tasksRouter.patch("/:id", async (req, res) => {
 
   if (
     title === undefined && completed === undefined &&
-    dueAt === undefined && description === undefined && listId === undefined
+    dueAt === undefined && description === undefined && listId === undefined &&
+    recurrence === undefined
   ) {
     res.status(400).json({ message: "At least one task field is required" });
     return;
@@ -127,6 +129,11 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
+  if (recurrence !== undefined && recurrence !== null && recurrence !== "daily" && recurrence !== "weekly") {
+    res.status(400).json({ message: "Repeat must be daily, weekly, or null" });
+    return;
+  }
+
   const notes = typeof description === "string" ? description.trim() || null : description;
   let dueDate: string | null | undefined;
   if (dueAt === null) {
@@ -144,7 +151,7 @@ tasksRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes, listId ?? null);
+    const task = await updateTask(taskId, trimmedTitle, completed ?? null, dueDate, notes, listId ?? null, recurrence);
 
     if (!task) {
       res.status(404).json({
@@ -155,6 +162,12 @@ tasksRouter.patch("/:id", async (req, res) => {
 
     res.status(200).json(task);
   } catch (error) {
+    const dbError = error as DatabaseError;
+    if (dbError.code === "23514" && dbError.constraint === "tasks_recurrence_requires_date") {
+      res.status(400).json({ message: "Repeating tasks need a due date" });
+      return;
+    }
+
     console.error("Failed to update task:", error);
 
     res.status(500).json({
@@ -162,6 +175,51 @@ tasksRouter.patch("/:id", async (req, res) => {
     });
   }
 });
+
+tasksRouter.route("/:id/occurrences/:date")
+  .patch(handleOccurrence)
+  .delete(handleOccurrence);
+
+async function handleOccurrence(req: Request, res: Response) {
+  const taskId = Number(req.params.id);
+  const date = req.params.date;
+  const parsed = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? new Date(`${date}T00:00:00.000Z`)
+    : null;
+  if (
+    !Number.isInteger(taskId) || taskId <= 0 || taskId > 2_147_483_647 ||
+    typeof date !== "string" || date.startsWith("0000-") ||
+    !parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
+  ) {
+    res.status(400).json({ message: "A valid task ID and occurrence date are required" });
+    return;
+  }
+
+  const completed = req.body?.completed;
+  const scope = req.query.scope;
+  if (
+    (req.method === "PATCH" && typeof completed !== "boolean") ||
+    (req.method === "DELETE" && scope !== "one" && scope !== "future")
+  ) {
+    res.status(400).json({ message: "A valid occurrence action is required" });
+    return;
+  }
+
+  const action = req.method === "PATCH"
+    ? completed ? "complete" : "reopen"
+    : scope === "future" ? "end" : "skip";
+  try {
+    const task = await updateTaskOccurrence(taskId, date, action);
+    if (!task) {
+      res.status(404).json({ message: "Occurrence not found" });
+      return;
+    }
+    res.json(task);
+  } catch (error) {
+    console.error("Failed to update task occurrence:", error);
+    res.status(500).json({ message: "Failed to update task occurrence" });
+  }
+}
 
 tasksRouter.delete("/:id", async (req, res) => {
   const taskId = Number(req.params.id);

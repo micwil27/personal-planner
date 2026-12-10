@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import ActionIcon from "../ActionIcon";
+import { taskKey, tasksForView, type RecurringTask, type TaskInView } from "./taskOccurrences";
 import { formatTaskDate, localDateKey } from "./taskDates";
 import "./UpNextPanel.css";
 
@@ -7,7 +9,7 @@ interface ListSummary {
   name: string;
 }
 
-interface UpcomingTask {
+interface UpcomingTask extends RecurringTask {
   id: number;
   listId: number;
   title: string;
@@ -15,13 +17,9 @@ interface UpcomingTask {
   completed: boolean;
 }
 
-interface DatedTask extends UpcomingTask {
-  date: string;
-}
-
 interface LoadedTasks {
   listKey: string;
-  tasks: DatedTask[];
+  tasks: UpcomingTask[];
   error?: string;
 }
 
@@ -37,7 +35,8 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
   const [loaded, setLoaded] = useState<LoadedTasks | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [updatingIds, setUpdatingIds] = useState<number[]>([]);
-  const [updateErrors, setUpdateErrors] = useState<Record<number, string | undefined>>({});
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [updateErrors, setUpdateErrors] = useState<Record<string, string | undefined>>({});
 
   useEffect(() => {
     if (!listKey) return;
@@ -53,13 +52,7 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
         }));
 
         if (controller.signal.aborted) return;
-        const tasks = lists.flat().flatMap((task) =>
-          task.dueAt && !task.completed ? [{ ...task, date: task.dueAt.slice(0, 10) }] : [],
-        );
-        tasks.sort((first, second) =>
-          first.date.localeCompare(second.date) || first.id - second.id,
-        );
-        setLoaded({ listKey, tasks });
+        setLoaded({ listKey, tasks: lists.flat() });
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Failed to load Up Next:", error);
@@ -72,30 +65,38 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
     return () => controller.abort();
   }, [listKey, loadAttempt]);
 
-  async function completeTask(taskId: number) {
-    setUpdatingIds((ids) => [...ids, taskId]);
-    setUpdateErrors((errors) => ({ ...errors, [taskId]: undefined }));
+  async function updateTask(task: TaskInView<UpcomingTask>, scope?: "one" | "future") {
+    const key = taskKey(task);
+    setUpdatingIds((ids) => [...ids, task.id]);
+    setUpdateErrors((errors) => ({ ...errors, [key]: undefined }));
     onTaskUpdateChange(true);
     try {
-      const response = await fetch(`/api/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ completed: true }),
-      });
-      if (!response.ok) throw new Error("Failed to complete task");
+      const url = `/api/tasks/${task.id}` + (task.occurrenceDate ? `/occurrences/${task.occurrenceDate}` : "");
+      const response = scope
+        ? await fetch(`${url}?scope=${scope}`, { method: "DELETE" })
+        : await fetch(url, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ completed: true }),
+          });
+      if (!response.ok) throw new Error("Failed to update task");
 
+      const updated: UpcomingTask = await response.json();
+      if (scope) setConfirmDelete(null);
       setLoaded((current) => current && {
         ...current,
-        tasks: current.tasks.filter((task) => task.id !== taskId),
+        tasks: current.tasks.map((entry) => entry.id === updated.id ? updated : entry),
       });
     } catch (error) {
-      console.error("Failed to complete task from Up Next:", error);
+      console.error("Failed to update task from Up Next:", error);
       setUpdateErrors((errors) => ({
         ...errors,
-        [taskId]: "Unable to complete this task. Please try again.",
+        [key]: scope
+          ? "Unable to delete this occurrence. Please try again."
+          : "Unable to complete this task. Please try again.",
       }));
     } finally {
-      setUpdatingIds((ids) => ids.filter((id) => id !== taskId));
+      setUpdatingIds((ids) => ids.filter((id) => id !== task.id));
       onTaskUpdateChange(false);
     }
   }
@@ -118,15 +119,18 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
     );
   }
 
-  if (!listKey || !loaded?.tasks.length) {
+  const today = localDateKey();
+  const dated = (loaded?.tasks ?? []).flatMap((task) => tasksForView(task, today, "up-next"))
+    .flatMap((task) => task.dueAt && !task.completed ? [{ ...task, date: task.dueAt.slice(0, 10) }] : [])
+    .sort((first, second) => first.date.localeCompare(second.date) || first.id - second.id);
+  if (!listKey || dated.length === 0) {
     return <p className="panel-message">No incomplete tasks have due dates.</p>;
   }
 
-  const today = localDateKey();
   const tasksByGroup = {
-    Overdue: loaded.tasks.filter((task) => task.date < today),
-    Today: loaded.tasks.filter((task) => task.date === today),
-    Upcoming: loaded.tasks.filter((task) => task.date > today),
+    Overdue: dated.filter((task) => task.date < today),
+    Today: dated.filter((task) => task.date === today),
+    Upcoming: dated.filter((task) => task.date > today),
   };
 
   return (
@@ -139,14 +143,14 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
           ) : (
             <ul>
               {tasksByGroup[group].map((task) => (
-                <li key={task.id} className="up-next-row">
+                <li key={taskKey(task)} className="up-next-row">
                   <label>
                     <input
                       type="checkbox"
                       checked={false}
                       aria-label={`Complete ${task.title}`}
                       disabled={updatingIds.includes(task.id)}
-                      onChange={() => void completeTask(task.id)}
+                      onChange={() => void updateTask(task)}
                     />
                     <span>{task.title}</span>
                   </label>
@@ -155,7 +159,32 @@ export default function UpNextPanel({ taskLists, onTaskUpdateChange }: UpNextPan
                     {" ? "}
                     <time dateTime={task.date}>{formatTaskDate(task.date)}</time>
                   </span>
-                  {updateErrors[task.id] && <p role="alert">{updateErrors[task.id]}</p>}
+                  {task.occurrenceDate && (
+                    <button
+                      type="button"
+                      className="icon-button danger-button up-next-delete"
+                      aria-label={`Delete ${task.title} on ${formatTaskDate(task.date)}`}
+                      disabled={updatingIds.includes(task.id)}
+                      onClick={() => setConfirmDelete(taskKey(task))}
+                    >
+                      <ActionIcon name="delete" />
+                    </button>
+                  )}
+                  {confirmDelete === taskKey(task) && (
+                    <div className="planner-form up-next-confirmation">
+                      <p>Delete this occurrence of {task.title}?</p>
+                      <button type="button" disabled={updatingIds.includes(task.id)} onClick={() => void updateTask(task, "one")}>
+                        This occurrence only
+                      </button>
+                      <button type="button" disabled={updatingIds.includes(task.id)} onClick={() => void updateTask(task, "future")}>
+                        This and future occurrences
+                      </button>
+                      <button type="button" disabled={updatingIds.includes(task.id)} onClick={() => setConfirmDelete(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                  {updateErrors[taskKey(task)] && <p role="alert">{updateErrors[taskKey(task)]}</p>}
                 </li>
               ))}
             </ul>
