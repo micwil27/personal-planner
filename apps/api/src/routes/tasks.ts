@@ -9,6 +9,22 @@ import {
 } from "../services/taskService.js";
 export const tasksRouter = Router();
 
+function parseDueDate(value: unknown) {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-")) {
+    return undefined;
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const iso = date.toISOString();
+  return iso.slice(0, 10) === value ? iso : undefined;
+}
+
+function validRecurrence(value: unknown): value is "daily" | "weekly" | null | undefined {
+  return value === undefined || value === null || value === "daily" || value === "weekly";
+}
+
+
 tasksRouter.get("/", async (req, res) => {
   const listId = Number(req.query.listId);
 
@@ -37,7 +53,7 @@ tasksRouter.get("/", async (req, res) => {
 });
 
 tasksRouter.post("/", async (req, res) => {
-  const { listId, title, description } = req.body ?? {};
+  const { listId, title, description, dueAt, recurrence } = req.body ?? {};
 
   // 1. Validate input
   if (!Number.isInteger(listId) || listId <= 0 || listId > 2_147_483_647) {
@@ -69,8 +85,25 @@ tasksRouter.post("/", async (req, res) => {
     return;
   }
 
+  if (!validRecurrence(recurrence)) {
+    res.status(400).json({ message: "Repeat must be daily, weekly, or null" });
+    return;
+  }
+
+  const dueDate = parseDueDate(dueAt);
+  if (dueAt != null && !dueDate) {
+    res.status(400).json({ message: "Due date must be a valid YYYY-MM-DD date or null" });
+    return;
+  }
+  if (recurrence && !dueDate) {
+    res.status(400).json({ message: "Repeating tasks need a due date" });
+    return;
+  }
+
   try {
-    const task = await createTask(res.locals.userId, listId, title.trim(), description ?? null);
+    const task = await createTask(
+      res.locals.userId, listId, title.trim(), description ?? null, dueDate ?? null, recurrence ?? null,
+    );
     if (!task) {
       res.status(404).json({ message: "Task list not found" });
       return;
@@ -137,25 +170,16 @@ tasksRouter.patch("/:id", async (req, res) => {
     return;
   }
 
-  if (recurrence !== undefined && recurrence !== null && recurrence !== "daily" && recurrence !== "weekly") {
+  if (!validRecurrence(recurrence)) {
     res.status(400).json({ message: "Repeat must be daily, weekly, or null" });
     return;
   }
 
   const notes = typeof description === "string" ? description.trim() || null : description;
-  let dueDate: string | null | undefined;
-  if (dueAt === null) {
-    dueDate = null;
-  } else if (dueAt !== undefined) {
-    const utcDate = typeof dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueAt)
-      ? new Date(`${dueAt}T00:00:00.000Z`)
-      : null;
-    if (!utcDate || dueAt.startsWith("0000-") || Number.isNaN(utcDate.getTime()) ||
-        utcDate.toISOString().slice(0, 10) !== dueAt) {
-      res.status(400).json({ message: "Due date must be a valid YYYY-MM-DD date or null" });
-      return;
-    }
-    dueDate = utcDate.toISOString();
+  const dueDate = parseDueDate(dueAt);
+  if (dueAt != null && !dueDate) {
+    res.status(400).json({ message: "Due date must be a valid YYYY-MM-DD date or null" });
+    return;
   }
 
   try {

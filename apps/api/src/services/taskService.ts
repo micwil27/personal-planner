@@ -24,12 +24,14 @@ export async function createTask(
   listId: number,
   title: string,
   description: string | null,
+  dueAt: string | null,
+  recurrence: TaskRecurrence | null,
 ): Promise<Task | undefined> {
   const result = await pool.query<Task>(
-    `INSERT INTO tasks (list_id, title, description)
-     SELECT id, $2, $3 FROM task_lists WHERE id = $1 AND user_id = $4 AND archived_at IS NULL
+    `INSERT INTO tasks (list_id, title, description, due_at, recurrence)
+     SELECT id, $2, $3, $5, $6 FROM task_lists WHERE id = $1 AND user_id = $4 AND archived_at IS NULL
      RETURNING ${taskFields}`,
-    [listId, title, description, userId],
+    [listId, title, description, userId, dueAt, recurrence],
   );
 
   return result.rows[0];

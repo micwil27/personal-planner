@@ -124,3 +124,14 @@
   .task-edit { grid-column: 1; grid-row: 2; }
   .task-delete { grid-column: 2; grid-row: 2; }
 }
+
+.add-task-options { flex-basis: 100%; }
+.add-task-options summary { cursor: pointer; font-weight: 650; }
+.add-task-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-top: .45rem;
+}
+.add-task-options textarea { resize: vertical; }
+.task-optional { color: var(--muted); font-weight: 400; }

@@ -36,6 +36,8 @@
 
 - Add local sign-in, password confirmation for new accounts, account activation, and server-side ownership for lists and tasks. Verify with two accounts that task views, moves, and recurring updates stay within each account.
 
+- Set an optional due date when creating a task. More options adds notes and daily or weekly repeats in the same save.
+
 ## Learning backlog
 
 - **Revisit sign-in and per-user access.** Trace account creation and password hashing, then follow sign-in, the session cookie, and logout. Use two test accounts to see how the API checks list and task ownership, including when moving a task. Reference commit: `feat: add local sign-in and per-user access`.
@@ -43,11 +45,7 @@
 - **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
 
 
-## Next
-
-1. **Add scheduling details when creating a task.** Keep the title as the only required field and show an optional due date. Put notes and repeat settings under More options, require a date for repeating tasks, and save everything together in the selected list.
-
-## Then: MVP readiness for a private beta
+## Next: MVP readiness for a private beta
 
 1. **Verify accounts and data access on private staging.** Deploy with a fresh database and sample data. Use two test accounts to verify sign-in, sign-out, and list and task ownership. Define and test a manual account-recovery process for invited testers.
 2. **Verify the hosted setup.** Check HTTPS, database migrations during deployment, and expected session behavior after a restart. Restore a database backup to verify that planner data can be recovered.

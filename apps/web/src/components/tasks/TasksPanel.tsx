@@ -45,17 +45,24 @@ export default function TasksPanel({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isAddTaskFormOpen, setIsAddTaskFormOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newDueDate, setNewDueDate] = useState("");
+  const [newNotes, setNewNotes] = useState("");
+  const [newRecurrence, setNewRecurrence] = useState<"" | "daily" | "weekly">("");
+  const repeatNeedsDate = newRecurrence !== "" && newDueDate === "";
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
 
   function closeAddTaskForm() {
     setIsAddTaskFormOpen(false);
     setNewTaskTitle("");
+    setNewDueDate("");
+    setNewNotes("");
+    setNewRecurrence("");
     setAddTaskError(null);
   }
 
   async function handleAddTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isAddingTask || isAddTaskDisabled || isLoading || loadError || newTaskTitle.trim() === "") {
+    if (isAddingTask || isAddTaskDisabled || isLoading || loadError || repeatNeedsDate || newTaskTitle.trim() === "") {
       return;
     }
     setAddTaskError(null);
@@ -70,6 +77,9 @@ export default function TasksPanel({
         body: JSON.stringify({
           listId,
           title: newTaskTitle.trim(),
+          dueAt: newDueDate || undefined,
+          description: newNotes.trim() || undefined,
+          recurrence: newRecurrence || undefined,
         }),
       });
 
@@ -223,17 +233,48 @@ export default function TasksPanel({
             New task title
             <input
               placeholder="Enter a new task"
+              maxLength={255}
               value={newTaskTitle}
               onChange={(event) => setNewTaskTitle(event.target.value)}
               required
               disabled={isAddingTask}
             />
           </label>
+          <label>
+            Due date <span className="task-optional">(optional)</span>
+            <input
+              type="date"
+              value={newDueDate}
+              onChange={(event) => setNewDueDate(event.target.value)}
+              disabled={isAddingTask}
+            />
+          </label>
+          <details className="add-task-options">
+            <summary>More options</summary>
+            <div>
+              <label>
+                Notes
+                <textarea rows={3} value={newNotes} onChange={(event) => setNewNotes(event.target.value)} disabled={isAddingTask} />
+              </label>
+              <label>
+                Repeat
+                <select value={newRecurrence} disabled={isAddingTask} onChange={(event) => {
+                  const value = event.target.value;
+                  setNewRecurrence(value === "daily" || value === "weekly" ? value : "");
+                }}>
+                  <option value="">Does not repeat</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </label>
+            </div>
+          </details>
+          {repeatNeedsDate && <p role="status">Repeating tasks need a due date.</p>}
           <button
             className="primary-button"
             type="submit"
             disabled={
-              isAddingTask || isLoading || isAddTaskDisabled || !!loadError || newTaskTitle.trim() === ""
+              isAddingTask || isLoading || isAddTaskDisabled || !!loadError || repeatNeedsDate || newTaskTitle.trim() === ""
             }
           >
             {isAddingTask ? "Adding..." : "Add Task"}

@@ -512,3 +512,44 @@ test("requires matching passwords before sending account registration", async ({
   await expect(page.getByText("New user", { exact: true })).toBeVisible();
   expect(submissions).toEqual([{ displayName: "New user", email: "new@example.test", password }]);
 });
+
+
+test("creates a scheduled task with its optional notes and repeat", async ({ page }) => {
+  await page.route("**/api/tasks?listId=1", (route) => route.fulfill({ json: [] }));
+  const submissions: unknown[] = [];
+  await page.route("**/api/tasks", (route) => {
+    submissions.push(route.request().postDataJSON());
+    if (submissions.length === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ status: 201, json: {
+      ...tidyTask, dueAt: "2028-02-29T00:00:00.000Z", description: "Bring supplies", recurrence: "weekly",
+    } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByText("This list doesn't have any tasks yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Add new task", exact: true }).click();
+  const form = page.locator(".add-task-form");
+  const notes = form.getByRole("textbox", { name: /^Notes/ });
+  await expect(notes).toBeHidden();
+  await form.getByLabel("New task title").fill(tidyTask.title);
+  await form.getByText("More options", { exact: true }).click();
+  await notes.fill("Bring supplies");
+  await form.getByRole("combobox", { name: /^Repeat/ }).selectOption("weekly");
+  const add = form.getByRole("button", { name: "Add Task", exact: true });
+  await expect(add).toBeDisabled();
+  const date = form.getByLabel(/^Due date/);
+  await date.fill("2028-02-29");
+  await add.click();
+  await expect(form.getByRole("alert")).toHaveText("Unable to add task. Please try again.");
+  await expect(notes).toHaveValue("Bring supplies");
+  await expect(date).toHaveValue("2028-02-29");
+  await add.click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText("Bring supplies", { exact: true })).toBeVisible();
+  await expect(page.locator('time[datetime="2028-02-29"]')).toBeVisible();
+  const expected = {
+    listId: 1, title: tidyTask.title, dueAt: "2028-02-29", description: "Bring supplies", recurrence: "weekly",
+  };
+  expect(submissions).toEqual([expected, expected]);
+});
