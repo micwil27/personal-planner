@@ -40,6 +40,14 @@
 - **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
 
 
+## Next
+
+1. **Build sign-in and per-user access locally.** Replace the fixed user ID with the signed-in user's identity. Enforce list and task ownership in the API across regular lists, Up Next, Calendar, and task moves. With two test accounts, verify that each can work with its own data and that requests for the other account's data are denied.
+
+## Later
+
+2. **Deploy a private staging copy.** Use a fresh database with sample data. Verify HTTPS, sign-in sessions, database migrations during deployment, and the two-account ownership checks in staging.
+
 ## Before sharing the planner
 
-Add sign-in and per-user access. Replace the fixed user ID with the signed-in user's identity and have the server verify ownership of lists and tasks.
+Decide when to open the planner to other people after sign-in, ownership checks, and the private staging verification are complete.
