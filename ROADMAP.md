@@ -42,6 +42,8 @@
 
 ## Learning backlog
 
+- **Walk through the Render staging setup.** Follow the Blueprint from build and startup through the HTTPS address and staging database connection. Trace how the API blocks public registration, how the two test accounts are set up, and how to verify access. Reference commit `cd5dc09ffc5a4aebb9132cd7ad0d74d67ea0b820`.
+
 - **Revisit sign-in and per-user access.** Trace account creation and password hashing, then follow sign-in, the session cookie, and logout. Use two test accounts to see how the API checks list and task ownership, including when moving a task. Reference commit: `feat: add local sign-in and per-user access`.
 - **Revisit recurring tasks.** Trace one repeat rule from its database row to the task list and Up Next. Follow a future completion, a single-date skip, and ending a series to see what gets stored and how completed history is preserved.
 - **Testing fundamentals and Playwright.** Compare unit, integration, and browser tests. Walk through setup, action, and assertion in an existing planner test, then practice controlling an API response and diagnosing a failed assertion.
