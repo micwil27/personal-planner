@@ -38,6 +38,8 @@
 
 - Set an optional due date when creating a task. More options adds notes and daily or weekly repeats in the same save.
 
+- Prepare a Render staging build that serves the frontend and API from one HTTPS address, with server-enforced closed registration and manually provisioned test accounts.
+
 ## Learning backlog
 
 - **Revisit sign-in and per-user access.** Trace account creation and password hashing, then follow sign-in, the session cookie, and logout. Use two test accounts to see how the API checks list and task ownership, including when moving a task. Reference commit: `feat: add local sign-in and per-user access`.

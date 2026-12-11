@@ -17,6 +17,7 @@ export default function AuthGate({ children }: AuthGateProps) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
@@ -25,7 +26,11 @@ export default function AuthGate({ children }: AuthGateProps) {
     const controller = new AbortController();
     fetch("/api/auth/session", { signal: controller.signal })
       .then(async (response) => {
-        if (response.status === 401) return null;
+        if (response.status === 401) {
+          const result = await response.json() as { registrationEnabled?: boolean };
+          if (!controller.signal.aborted) setRegistrationEnabled(result.registrationEnabled === true);
+          return null;
+        }
         if (!response.ok) throw new Error("Failed to check session");
         return response.json() as Promise<Account>;
       })
@@ -83,6 +88,8 @@ export default function AuthGate({ children }: AuthGateProps) {
       });
       if (!response.ok) throw new Error("Unable to sign out");
       setAccount(null);
+      setIsLoading(true);
+      setLoadAttempt((attempt) => attempt + 1);
     } catch {
       setError("Unable to sign out. Please try again.");
     } finally {
@@ -145,12 +152,12 @@ export default function AuthGate({ children }: AuthGateProps) {
                 {isSubmitting ? "Please wait..." : isRegistering ? "Create account" : "Sign in"}
               </button>
             </form>
-            <button type="button" disabled={isSubmitting} onClick={() => {
+            {registrationEnabled && <button type="button" disabled={isSubmitting} onClick={() => {
               setIsRegistering((value) => !value);
               setError("");
             }}>
               {isRegistering ? "Back to sign in" : "Create an account"}
-            </button>
+            </button>}
           </>
         )}
       </section>

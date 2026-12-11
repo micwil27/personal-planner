@@ -469,6 +469,7 @@ test("signs in and out and shows a failed sign-in", async ({ page }) => {
   await page.goto("/");
   const signIn = page.getByRole("button", { name: "Sign in", exact: true });
   await expect(page.getByRole("heading", { name: "My Task Lists" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeHidden();
   await page.getByLabel("Email", { exact: true }).fill("second@example.test");
   await page.getByLabel("Password", { exact: true }).fill("a local test passphrase");
   await signIn.click();
@@ -480,12 +481,13 @@ test("signs in and out and shows a failed sign-in", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(signIn).toBeVisible();
   await expect(page.getByRole("heading", { name: "My Task Lists" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeHidden();
 });
 
 
 test("requires matching passwords before sending account registration", async ({ page }) => {
   await page.route("**/api/auth/session", (route) =>
-    route.fulfill({ status: 401, json: { message: "Sign in to continue." } }),
+    route.fulfill({ status: 401, json: { message: "Sign in to continue.", registrationEnabled: true } }),
   );
   const submissions: unknown[] = [];
   await page.route("**/api/auth/register", (route) => {

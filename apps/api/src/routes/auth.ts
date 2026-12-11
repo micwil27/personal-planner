@@ -5,6 +5,7 @@ import { pool } from "../db.js";
 import { hashPassword, validNewPassword, verifyPassword } from "../passwords.js";
 
 const cookieName = "planner_session";
+const registrationEnabled = () => process.env.PLANNER_ALLOW_REGISTRATION !== "false";
 const lifetime = 8 * 60 * 60 * 1000;
 const cookieOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production", path: "/api" };
 const sessions = new Map<string, { userId: number; expiresAt: number }>();
@@ -80,7 +81,7 @@ export const requireSameSiteWrite: RequestHandler = (req, res, next) => {
   if (["POST", "PATCH", "PUT", "DELETE"].includes(req.method)) {
     const site = req.get("Sec-Fetch-Site");
     const origin = req.get("Origin");
-    const allowedOrigin = process.env.PLANNER_ORIGIN;
+    const allowedOrigin = process.env.PLANNER_ORIGIN ?? process.env.RENDER_EXTERNAL_URL;
     const originAllowed = !origin || (allowedOrigin
       ? origin === allowedOrigin
       : process.env.NODE_ENV !== "production" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
@@ -107,7 +108,13 @@ function emailAddress(value: unknown) {
   return email.length <= 255 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-authRouter.post("/register", limitAuth, async (req, res) => {
+authRouter.post("/register", (_req, res, next) => {
+  if (!registrationEnabled()) {
+    res.status(403).json({ message: "Account creation is closed." });
+    return;
+  }
+  next();
+}, limitAuth, async (req, res) => {
   const { password, displayName } = req.body ?? {};
   const email = emailAddress(req.body?.email);
   const name = typeof displayName === "string" ? displayName.trim() : "";
@@ -150,12 +157,17 @@ authRouter.post("/login", limitAuth, async (req, res) => {
   startSession(req, res, { id, displayName, email: accountEmail });
 });
 
-authRouter.get("/session", requireSignIn, async (_req, res) => {
+authRouter.get("/session", async (req, res) => {
+  const userId = signedInUser(req);
+  if (userId === undefined) {
+    res.status(401).json({ message: "Sign in to continue.", registrationEnabled: registrationEnabled() });
+    return;
+  }
   const { rows: [user] } = await pool.query<Account>(
-    `SELECT ${userFields} FROM users WHERE id = $1`, [res.locals.userId],
+    `SELECT ${userFields} FROM users WHERE id = $1`, [userId],
   );
   if (!user) {
-    res.status(401).json({ message: "Sign in to continue." });
+    res.status(401).json({ message: "Sign in to continue.", registrationEnabled: registrationEnabled() });
     return;
   }
   res.json(user);
